@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Círculo Vital</title>
+    <meta name="theme-color" content="#059669">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-512.png">
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+        html, body { height: 100%; overflow: hidden; }
+        body { background: #f0fdf4; color: #1f2937; }
+
+        /* ===== PANTALLA DE BIENVENIDA ===== */
+        #pantallaBienvenida {
+            position: fixed; inset: 0;
+            background: linear-gradient(135deg, #059669 0%, #047857 100%);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            padding: 2rem; z-index: 9999;
+            color: white; text-align: center;
+        }
+        #pantallaBienvenida h1 {
+            font-size: 2.5rem; font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        #pantallaBienvenida .subtitulo {
+            font-size: 1.3rem; margin-bottom: 3rem;
+            opacity: 0.95;
+        }
+        .btn-rol {
+            width: 100%; max-width: 320px;
+            padding: 1.5rem; margin: 0.75rem 0;
+            border: none; border-radius: 1rem;
+            font-size: 1.2rem; font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+        .btn-rol:active { transform: scale(0.95); }
+        .btn-adulto { background: #e0f2fe; color: #0369a1; }
+        .btn-cuidador { background: #fef3c7; color: #92400e; }
+
+        /* ===== VISTA ADULTO ===== */
+        #vistaAdulto {
+            display: none;
+            height: 100vh;
+            flex-direction: column;
+            padding: 1rem;
+            gap: 1rem;
+        }
+        .header-adulto {
+            text-align: center;
+            padding: 0.5rem;
+        }
+        .header-adulto h2 {
+            color: #059669;
+            font-size: 1.5rem;
+        }
+        
+        /* Botón SOS gigante */
+        .btn-sos-grande {
+            width: 100%;
+            height: 180px;
+            background: #dc2626;
+            color: white;
+            border: none;
+            border-radius: 1.5rem;
+            font-size: 4rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 6px 12px rgba(220, 38, 38, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-sos-grande:active { transform: scale(0.97); }
+        .btn-sos-grande .sub {
+            display: block;
+            font-size: 1rem;
+            font-weight: 500;
+            margin-top: 0.5rem;
+            opacity: 0.9;
+        }
+
+        /* Caritas de ánimo con latido */
+        .contenedor-animo {
+            display: flex;
+            justify-content: space-around;
+            padding: 1rem 0;
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .carita {
+            font-size: 3.5rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            animation: latido 1.2s ease-in-out infinite;
+            transition: transform 0.2s;
+        }
+        .carita:active { transform: scale(1.3); }
+        .carita:nth-child(1) { animation-delay: 0s; }
+        .carita:nth-child(2) { animation-delay: 0.3s; }
+        .carita:nth-child(3) { animation-delay: 0.6s; }
+        .carita:nth-child(4) { animation-delay: 0.9s; }
+        
+        @keyframes latido {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+        .carita.seleccionada {
+            animation: none;
+            transform: scale(1.4);
+        }
+
+        /* Medicación (oculta al inicio) */
+        #seccionMedicacion {
+            display: none;
+            background: white;
+            border-radius: 1rem;
+            padding: 1rem;
+            flex: 1;
+            overflow-y: auto;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        #seccionMedicacion h3 {
+            color: #059669;
+            margin-bottom: 1rem;
+            font-size: 1.2rem;
+        }
+        .med-item {
+            padding: 1rem;
+            background: #f9fafb;
+            border-radius: 0.75rem;
+            margin-bottom: 0.75rem;
+            border-left: 4px solid #059669;
+        }
+        .med-item strong { display: block; font-size: 1.1rem; }
+        .med-item small { color: #6b7280; }
+
+        /* ===== VISTA CUIDADOR ===== */
+        #vistaCuidador {
+            display: none;
+            height: 100vh;
+            flex-direction: column;
+            padding: 1rem;
+            background: #f0fdf4;
+        }
+        .header-cuidador {
+            text-align: center;
+            padding: 1rem;
+            background: white;
+            border-radius: 1rem;
+            margin-bottom: 1rem;
+        }
+        .header-cuidador h2 {
+            color: #059669;
+            font-size: 1.5rem;
+        }
+        .header-cuidador p {
+            color: #6b7280;
+            margin-top: 0.5rem;
+        }
+        .panel-vacio {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+            border-radius: 1rem;
+            color: #6b7280;
+            font-size: 1.1rem;
+        }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: #1f2937;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 2rem;
+            font-weight: 600;
+            opacity: 0;
+            transition: all 0.4s;
+            z-index: 10000;
+        }
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PANTALLA DE BIENVENIDA -->
+    <div id="pantallaBienvenida">
+        <h1>🍃 Círculo Vital</h1>
+        <p class="subtitulo">¿Qué rol vas a cumplir?</p>
+        <button class="btn-rol btn-adulto" onclick="elegirRol('adulto')">
+            👤 Soy Usuario / Adulto
+        </button>
+        <button class="btn-rol btn-cuidador" onclick="elegirRol('cuidador')">
+            🛡️ Soy Familiar / Cuidador
+        </button>
+    </div>
+
+    <!-- VISTA ADULTO -->
+    <div id="vistaAdulto">
+        <div class="header-adulto">
+            <h2>🍃 Círculo Vital</h2>
+        </div>
+
+        <!-- Botón SOS gigante -->
+        <button class="btn-sos-grande" onclick="activarSOS()">
+            🆘 SOS
+            <span class="sub">Mantener presionado 3 seg</span>
+        </button>
+
+        <!-- Caritas de ánimo (con latido) -->
+        <div id="contenedorAnimo" class="contenedor-animo">
+            <button class="carita" onclick="elegirAnimo('😀', 'de maravilla')">😀</button>
+            <button class="carita" onclick="elegirAnimo('😐', 'tranquilo')">😐</button>
+            <button class="carita" onclick="elegirAnimo('😔', 'un poco triste')">😔</button>
+            <button class="carita" onclick="elegirAnimo('😫', 'con dolor')">😫</button>
+        </div>
+
+        <!-- Sección de medicación (aparece después del ánimo) -->
+        <div id="seccionMedicacion">
+            <h3>💊 Medicación de hoy</h3>
+            <div id="listaMedicacion">
+                <div class="med-item">
+                    <strong>Enalapril 10mg</strong>
+                    <small>08:00 hs · Diario</small>
+                </div>
+                <div class="med-item">
+                    <strong>Almuerzo y Vitamina D</strong>
+                    <small>13:00 hs · Diario</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VISTA CUIDADOR -->
+    <div id="vistaCuidador">
+        <div class="header-cuidador">
+            <h2>🛡️ Panel de Cuidado</h2>
+            <p id="saludoCuidador">Cargando...</p>
+        </div>
+        <div class="panel-vacio">
+            🚧 Próximamente: Mapa, Resumen, Ajustes
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast"></div>
+
+    <script>
+        // ===== BIENVENIDA Y ROL =====
+        function elegirRol(rol) {
+            // Guardar rol
+            localStorage.setItem('cv_rol', rol);
+            
+            // Ocultar bienvenida
+            document.getElementById('pantallaBienvenida').style.display = 'none';
+            
+            // Activar notificaciones
+            activarNotificaciones();
+            
+            // Mostrar vista correspondiente
+            if (rol === 'adulto') {
+                document.getElementById('vistaAdulto').style.display = 'flex';
+            } else {
+                document.getElementById('vistaCuidador').style.display = 'flex';
+                actualizarSaludoCuidador();
+            }
+        }
+
+        // ===== NOTIFICACIONES =====
+        async function activarNotificaciones() {
+            try {
+                if (!('Notification' in window)) return;
+                const perm = await Notification.requestPermission();
+                if (perm === 'granted') {
+                    mostrarToast('🔔 Notificaciones activadas');
+                }
+            } catch (e) {
+                console.log('Error activando notificaciones:', e);
+            }
+        }
+
+        // ===== ÁNIMO CON LATIDO =====
+        function elegirAnimo(emoji, texto) {
+            // Marcar carita seleccionada
+            const caritas = document.querySelectorAll('.carita');
+            caritas.forEach(c => {
+                if (c.textContent === emoji) {
+                    c.classList.add('seleccionada');
+                } else {
+                    c.style.opacity = '0.3';
+                }
+            });
+            
+            // Guardar ánimo
+            const hoy = new Date().toISOString().split('T')[0];
+            localStorage.setItem('cv_animo_' + hoy, emoji);
+            
+            mostrarToast(emoji + ' ¡Gracias por contar!');
+            
+            // Después de 2 segundos, ocultar ánimo y mostrar medicación
+            setTimeout(() => {
+                document.getElementById('contenedorAnimo').style.display = 'none';
+                document.getElementById('seccionMedicacion').style.display = 'block';
+            }, 2000);
+        }
+
+        // ===== SOS =====
+        let sosTimer = null;
+        let sosTiempo = 0;
+        
+        function activarSOS() {
+            mostrarToast('🚨 SOS activado - Enviando alerta...');
+            // Aquí irá la lógica completa del SOS de Ruta Segura
+            // con push, email y WhatsApp
+        }
+
+        // ===== CUIDADOR =====
+        function actualizarSaludoCuidador() {
+            const hora = new Date().getHours();
+            const saludo = hora < 12 ? 'Buenos días' : (hora < 20 ? 'Buenas tardes' : 'Buenas noches');
+            const horaStr = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+            document.getElementById('saludoCuidador').textContent = saludo + '. Son las ' + horaStr;
+        }
+
+        // ===== TOAST =====
+        function mostrarToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // ===== AL CARGAR =====
+        window.addEventListener('DOMContentLoaded', () => {
+            const rolGuardado = localStorage.getItem('cv_rol');
+            if (rolGuardado) {
+                document.getElementById('pantallaBienvenida').style.display = 'none';
+                if (rolGuardado === 'adulto') {
+                    document.getElementById('vistaAdulto').style.display = 'flex';
+                    // Si ya registró ánimo hoy, mostrar medicación directo
+                    const hoy = new Date().toISOString().split('T')[0];
+                    if (localStorage.getItem('cv_animo_' + hoy)) {
+                        document.getElementById('contenedorAnimo').style.display = 'none';
+                        document.getElementById('seccionMedicacion').style.display = 'block';
+                    }
+                } else {
+                    document.getElementById('vistaCuidador').style.display = 'flex';
+                    actualizarSaludoCuidador();
+                }
+            }
+        });
+
+        // ===== SERVICE WORKER =====
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .then(r => console.log('SW ok', r))
+                    .catch(e => console.log('SW error', e));
+            });
+        }
+    </script>
+</body>
+</html>
