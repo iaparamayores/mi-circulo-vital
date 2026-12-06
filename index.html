@@ -62,29 +62,44 @@
             font-size: 1.5rem;
         }
         
-        /* Botón SOS gigante */
-        .btn-sos-grande {
+        /* Botón SOS (tamaño normal) */
+        .btn-sos {
             width: 100%;
-            height: 180px;
+            height: 120px;
             background: #dc2626;
             color: white;
             border: none;
-            border-radius: 1.5rem;
-            font-size: 4rem;
+            border-radius: 1rem;
+            font-size: 2.5rem;
             font-weight: 900;
             cursor: pointer;
-            box-shadow: 0 6px 12px rgba(220, 38, 38, 0.4);
+            box-shadow: 0 4px 8px rgba(220, 38, 38, 0.3);
             position: relative;
             overflow: hidden;
         }
-        .btn-sos-grande:active { transform: scale(0.97); }
-        .btn-sos-grande .sub {
+        .btn-sos:active { transform: scale(0.97); }
+        .btn-sos .sub {
             display: block;
-            font-size: 1rem;
+            font-size: 0.9rem;
             font-weight: 500;
-            margin-top: 0.5rem;
+            margin-top: 0.3rem;
             opacity: 0.9;
         }
+
+        /* Botón Estoy bien */
+        .btn-checkin {
+            width: 100%;
+            height: 80px;
+            background: #059669;
+            color: white;
+            border: none;
+            border-radius: 1rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(5, 150, 105, 0.3);
+        }
+        .btn-checkin:active { transform: scale(0.97); }
 
         /* Caritas de ánimo con latido */
         .contenedor-animo {
@@ -96,7 +111,7 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         }
         .carita {
-            font-size: 3.5rem;
+            font-size: 3rem;
             background: none;
             border: none;
             cursor: pointer;
@@ -116,65 +131,6 @@
         .carita.seleccionada {
             animation: none;
             transform: scale(1.4);
-        }
-
-        /* Medicación (oculta al inicio) */
-        #seccionMedicacion {
-            display: none;
-            background: white;
-            border-radius: 1rem;
-            padding: 1rem;
-            flex: 1;
-            overflow-y: auto;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-        }
-        #seccionMedicacion h3 {
-            color: #059669;
-            margin-bottom: 1rem;
-            font-size: 1.2rem;
-        }
-        .med-item {
-            padding: 1rem;
-            background: #f9fafb;
-            border-radius: 0.75rem;
-            margin-bottom: 0.75rem;
-            border-left: 4px solid #059669;
-        }
-        .med-item strong { display: block; font-size: 1.1rem; }
-        .med-item small { color: #6b7280; }
-
-        /* ===== VISTA CUIDADOR ===== */
-        #vistaCuidador {
-            display: none;
-            height: 100vh;
-            flex-direction: column;
-            padding: 1rem;
-            background: #f0fdf4;
-        }
-        .header-cuidador {
-            text-align: center;
-            padding: 1rem;
-            background: white;
-            border-radius: 1rem;
-            margin-bottom: 1rem;
-        }
-        .header-cuidador h2 {
-            color: #059669;
-            font-size: 1.5rem;
-        }
-        .header-cuidador p {
-            color: #6b7280;
-            margin-top: 0.5rem;
-        }
-        .panel-vacio {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: white;
-            border-radius: 1rem;
-            color: #6b7280;
-            font-size: 1.1rem;
         }
 
         /* Toast */
@@ -218,10 +174,15 @@
             <h2>🍃 Círculo Vital</h2>
         </div>
 
-        <!-- Botón SOS gigante -->
-        <button class="btn-sos-grande" onclick="activarSOS()">
+        <!-- Botón SOS -->
+        <button class="btn-sos" onclick="activarSOS()">
             🆘 SOS
             <span class="sub">Mantener presionado 3 seg</span>
+        </button>
+
+        <!-- Botón Estoy bien -->
+        <button class="btn-checkin" onclick="confirmarCheckin()">
+            💚 Estoy bien
         </button>
 
         <!-- Caritas de ánimo (con latido) -->
@@ -231,32 +192,12 @@
             <button class="carita" onclick="elegirAnimo('😔', 'un poco triste')">😔</button>
             <button class="carita" onclick="elegirAnimo('😫', 'con dolor')">😫</button>
         </div>
-
-        <!-- Sección de medicación (aparece después del ánimo) -->
-        <div id="seccionMedicacion">
-            <h3>💊 Medicación de hoy</h3>
-            <div id="listaMedicacion">
-                <div class="med-item">
-                    <strong>Enalapril 10mg</strong>
-                    <small>08:00 hs · Diario</small>
-                </div>
-                <div class="med-item">
-                    <strong>Almuerzo y Vitamina D</strong>
-                    <small>13:00 hs · Diario</small>
-                </div>
-            </div>
-        </div>
     </div>
 
     <!-- VISTA CUIDADOR -->
-    <div id="vistaCuidador">
-        <div class="header-cuidador">
-            <h2>🛡️ Panel de Cuidado</h2>
-            <p id="saludoCuidador">Cargando...</p>
-        </div>
-        <div class="panel-vacio">
-            🚧 Próximamente: Mapa, Resumen, Ajustes
-        </div>
+    <div id="vistaCuidador" style="display:none; height:100vh; padding:2rem; text-align:center;">
+        <h2 style="color:#059669; margin-top:3rem;">🛡️ Panel de Cuidador</h2>
+        <p style="color:#6b7280; margin-top:1rem;">Próximamente: Mapa, Resumen, Ajustes</p>
     </div>
 
     <!-- Toast -->
@@ -278,8 +219,7 @@
             if (rol === 'adulto') {
                 document.getElementById('vistaAdulto').style.display = 'flex';
             } else {
-                document.getElementById('vistaCuidador').style.display = 'flex';
-                actualizarSaludoCuidador();
+                document.getElementById('vistaCuidador').style.display = 'block';
             }
         }
 
@@ -313,30 +253,20 @@
             localStorage.setItem('cv_animo_' + hoy, emoji);
             
             mostrarToast(emoji + ' ¡Gracias por contar!');
-            
-            // Después de 2 segundos, ocultar ánimo y mostrar medicación
-            setTimeout(() => {
-                document.getElementById('contenedorAnimo').style.display = 'none';
-                document.getElementById('seccionMedicacion').style.display = 'block';
-            }, 2000);
+        }
+
+        // ===== CHECK-IN =====
+        function confirmarCheckin() {
+            const hoy = new Date().toISOString().split('T')[0];
+            localStorage.setItem('cv_checkin_' + hoy, '1');
+            mostrarToast('💚 ¡Gracias por avisar!');
         }
 
         // ===== SOS =====
-        let sosTimer = null;
-        let sosTiempo = 0;
-        
         function activarSOS() {
             mostrarToast('🚨 SOS activado - Enviando alerta...');
             // Aquí irá la lógica completa del SOS de Ruta Segura
             // con push, email y WhatsApp
-        }
-
-        // ===== CUIDADOR =====
-        function actualizarSaludoCuidador() {
-            const hora = new Date().getHours();
-            const saludo = hora < 12 ? 'Buenos días' : (hora < 20 ? 'Buenas tardes' : 'Buenas noches');
-            const horaStr = new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-            document.getElementById('saludoCuidador').textContent = saludo + '. Son las ' + horaStr;
         }
 
         // ===== TOAST =====
@@ -349,20 +279,16 @@
 
         // ===== AL CARGAR =====
         window.addEventListener('DOMContentLoaded', () => {
+            // BORRAR ROL GUARDADO PARA FORZAR BIENVENIDA
+            localStorage.removeItem('cv_rol');
+            
             const rolGuardado = localStorage.getItem('cv_rol');
             if (rolGuardado) {
                 document.getElementById('pantallaBienvenida').style.display = 'none';
                 if (rolGuardado === 'adulto') {
                     document.getElementById('vistaAdulto').style.display = 'flex';
-                    // Si ya registró ánimo hoy, mostrar medicación directo
-                    const hoy = new Date().toISOString().split('T')[0];
-                    if (localStorage.getItem('cv_animo_' + hoy)) {
-                        document.getElementById('contenedorAnimo').style.display = 'none';
-                        document.getElementById('seccionMedicacion').style.display = 'block';
-                    }
                 } else {
-                    document.getElementById('vistaCuidador').style.display = 'flex';
-                    actualizarSaludoCuidador();
+                    document.getElementById('vistaCuidador').style.display = 'block';
                 }
             }
         });
