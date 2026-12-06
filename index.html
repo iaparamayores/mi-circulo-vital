@@ -23,15 +23,8 @@
             padding: 2rem; z-index: 9999;
             color: white; text-align: center;
         }
-        #pantallaBienvenida h1 {
-            font-size: 2.5rem; font-weight: 800;
-            margin-bottom: 0.5rem;
-            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
-        }
-        #pantallaBienvenida .subtitulo {
-            font-size: 1.3rem; margin-bottom: 3rem;
-            opacity: 0.95;
-        }
+        #pantallaBienvenida h1 { font-size: 2.5rem; font-weight: 800; margin-bottom: 0.5rem; }
+        #pantallaBienvenida .subtitulo { font-size: 1.3rem; margin-bottom: 3rem; opacity: 0.95; }
         .btn-rol {
             width: 100%; max-width: 320px;
             padding: 1.5rem; margin: 0.75rem 0;
@@ -39,7 +32,6 @@
             font-size: 1.2rem; font-weight: 700;
             cursor: pointer;
             box-shadow: 0 4px 6px rgba(0,0,0,0.2);
-            transition: transform 0.2s;
         }
         .btn-rol:active { transform: scale(0.95); }
         .btn-adulto { background: #e0f2fe; color: #0369a1; }
@@ -47,111 +39,83 @@
 
         /* ===== VISTA ADULTO ===== */
         #vistaAdulto {
-            display: none;
-            height: 100vh;
-            flex-direction: column;
-            padding: 1rem;
-            gap: 1rem;
+            display: none; height: 100vh;
+            flex-direction: column; padding: 1rem; gap: 1rem;
         }
-        .header-adulto {
-            text-align: center;
-            padding: 0.5rem;
-        }
-        .header-adulto h2 {
-            color: #059669;
-            font-size: 1.5rem;
-        }
+        .header-adulto { text-align: center; padding: 0.5rem; }
+        .header-adulto h2 { color: #059669; font-size: 1.5rem; }
         
-        /* Botón SOS (tamaño normal) */
+        /* Botón SOS: SOLO el emoji, sin texto duplicado */
         .btn-sos {
-            width: 100%;
-            height: 120px;
-            background: #dc2626;
-            color: white;
-            border: none;
-            border-radius: 1rem;
-            font-size: 2.5rem;
-            font-weight: 900;
+            width: 100%; height: 140px;
+            background: #dc2626; color: white;
+            border: none; border-radius: 1.2rem;
+            font-size: 4rem; font-weight: 900;
             cursor: pointer;
             box-shadow: 0 4px 8px rgba(220, 38, 38, 0.3);
-            position: relative;
-            overflow: hidden;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
         }
         .btn-sos:active { transform: scale(0.97); }
-        .btn-sos .sub {
-            display: block;
-            font-size: 0.9rem;
-            font-weight: 500;
-            margin-top: 0.3rem;
-            opacity: 0.9;
-        }
+        .btn-sos .sub { font-size: 1rem; font-weight: 500; margin-top: 0.3rem; opacity: 0.9; }
 
         /* Botón Estoy bien */
         .btn-checkin {
-            width: 100%;
-            height: 80px;
-            background: #059669;
-            color: white;
-            border: none;
-            border-radius: 1rem;
-            font-size: 1.5rem;
-            font-weight: 700;
+            width: 100%; height: 80px;
+            background: #059669; color: white;
+            border: none; border-radius: 1rem;
+            font-size: 1.4rem; font-weight: 700;
             cursor: pointer;
             box-shadow: 0 4px 8px rgba(5, 150, 105, 0.3);
         }
         .btn-checkin:active { transform: scale(0.97); }
+        .btn-checkin.hecho {
+            background: #d1fae5; color: #065f46;
+            box-shadow: none; cursor: default;
+        }
 
-        /* Caritas de ánimo con latido */
+        /* Caritas de ánimo */
         .contenedor-animo {
-            display: flex;
-            justify-content: space-around;
-            padding: 1rem 0;
-            background: white;
+            display: flex; justify-content: space-around;
+            padding: 1rem 0; background: white;
             border-radius: 1rem;
             box-shadow: 0 2px 4px rgba(0,0,0,0.05);
         }
         .carita {
-            font-size: 3rem;
-            background: none;
-            border: none;
+            font-size: 3rem; background: none; border: none;
             cursor: pointer;
             animation: latido 1.2s ease-in-out infinite;
-            transition: transform 0.2s;
         }
-        .carita:active { transform: scale(1.3); }
-        .carita:nth-child(1) { animation-delay: 0s; }
         .carita:nth-child(2) { animation-delay: 0.3s; }
         .carita:nth-child(3) { animation-delay: 0.6s; }
         .carita:nth-child(4) { animation-delay: 0.9s; }
-        
         @keyframes latido {
             0%, 100% { transform: scale(1); }
             50% { transform: scale(1.15); }
         }
-        .carita.seleccionada {
-            animation: none;
-            transform: scale(1.4);
+
+        /* Estado de ánimo ya registrado */
+        #estadoAnimo {
+            display: none;
+            background: white; border-radius: 1rem;
+            padding: 1rem; text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            cursor: pointer;
         }
+        #estadoAnimo .grande { font-size: 2.5rem; }
+        #estadoAnimo .texto { font-size: 1.1rem; color: #065f46; font-weight: 700; margin-top: 0.3rem; }
+        #estadoAnimo .hint { font-size: 0.85rem; color: #6b7280; margin-top: 0.3rem; }
 
         /* Toast */
         #toast {
-            position: fixed;
-            bottom: 2rem;
-            left: 50%;
+            position: fixed; bottom: 2rem; left: 50%;
             transform: translateX(-50%) translateY(100px);
-            background: #1f2937;
-            color: white;
-            padding: 0.75rem 1.5rem;
-            border-radius: 2rem;
-            font-weight: 600;
-            opacity: 0;
-            transition: all 0.4s;
+            background: #1f2937; color: white;
+            padding: 0.75rem 1.5rem; border-radius: 2rem;
+            font-weight: 600; opacity: 0; transition: all 0.4s;
             z-index: 10000;
         }
-        #toast.show {
-            transform: translateX(-50%) translateY(0);
-            opacity: 1;
-        }
+        #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
     </style>
 </head>
 <body>
@@ -160,37 +124,32 @@
     <div id="pantallaBienvenida">
         <h1>🍃 Círculo Vital</h1>
         <p class="subtitulo">¿Qué rol vas a cumplir?</p>
-        <button class="btn-rol btn-adulto" onclick="elegirRol('adulto')">
-            👤 Soy Usuario / Adulto
-        </button>
-        <button class="btn-rol btn-cuidador" onclick="elegirRol('cuidador')">
-            🛡️ Soy Familiar / Cuidador
-        </button>
+        <button class="btn-rol btn-adulto" onclick="elegirRol('adulto')">👤 Soy Usuario / Adulto</button>
+        <button class="btn-rol btn-cuidador" onclick="elegirRol('cuidador')">🛡️ Soy Familiar / Cuidador</button>
     </div>
 
     <!-- VISTA ADULTO -->
     <div id="vistaAdulto">
-        <div class="header-adulto">
-            <h2>🍃 Círculo Vital</h2>
-        </div>
+        <div class="header-adulto"><h2>🍃 Círculo Vital</h2></div>
 
-        <!-- Botón SOS -->
         <button class="btn-sos" onclick="activarSOS()">
-            🆘 SOS
+            🆘
             <span class="sub">Mantener presionado 3 seg</span>
         </button>
 
-        <!-- Botón Estoy bien -->
-        <button class="btn-checkin" onclick="confirmarCheckin()">
-            💚 Estoy bien
-        </button>
+        <button class="btn-checkin" id="btnCheckin" onclick="confirmarCheckin()">💚 Estoy bien</button>
 
-        <!-- Caritas de ánimo (con latido) -->
         <div id="contenedorAnimo" class="contenedor-animo">
-            <button class="carita" onclick="elegirAnimo('😀', 'de maravilla')">😀</button>
-            <button class="carita" onclick="elegirAnimo('😐', 'tranquilo')">😐</button>
-            <button class="carita" onclick="elegirAnimo('😔', 'un poco triste')">😔</button>
-            <button class="carita" onclick="elegirAnimo('😫', 'con dolor')">😫</button>
+            <button class="carita" onclick="elegirAnimo('😀','de maravilla')">😀</button>
+            <button class="carita" onclick="elegirAnimo('😐','tranquilo')">😐</button>
+            <button class="carita" onclick="elegirAnimo('😔','un poco triste')">😔</button>
+            <button class="carita" onclick="elegirAnimo('😫','con dolor')">😫</button>
+        </div>
+
+        <div id="estadoAnimo" onclick="volverAnimo()">
+            <div class="grande" id="animoEmoji">😀</div>
+            <div class="texto">Así te sentís hoy</div>
+            <div class="hint">Tocá para cambiar</div>
         </div>
     </div>
 
@@ -200,27 +159,68 @@
         <p style="color:#6b7280; margin-top:1rem;">Próximamente: Mapa, Resumen, Ajustes</p>
     </div>
 
-    <!-- Toast -->
     <div id="toast"></div>
 
     <script>
-        // ===== BIENVENIDA Y ROL =====
+        function hoyClave(prefijo){ return prefijo + new Date().toISOString().split('T')[0]; }
+
+        // ===== ROL =====
         function elegirRol(rol) {
-            // Guardar rol
             localStorage.setItem('cv_rol', rol);
-            
-            // Ocultar bienvenida
             document.getElementById('pantallaBienvenida').style.display = 'none';
-            
-            // Activar notificaciones
             activarNotificaciones();
-            
-            // Mostrar vista correspondiente
             if (rol === 'adulto') {
                 document.getElementById('vistaAdulto').style.display = 'flex';
+                restaurarEstadoHoy();
             } else {
                 document.getElementById('vistaCuidador').style.display = 'block';
             }
+        }
+
+        // ===== RESTAURAR ESTADO DEL DÍA =====
+        function restaurarEstadoHoy() {
+            // Check-in
+            if (localStorage.getItem(hoyClave('cv_checkin_'))) {
+                const b = document.getElementById('btnCheckin');
+                b.textContent = '✅ Ya avisaste hoy';
+                b.classList.add('hecho');
+            }
+            // Ánimo
+            const animo = localStorage.getItem(hoyClave('cv_animo_'));
+            if (animo) {
+                document.getElementById('contenedorAnimo').style.display = 'none';
+                document.getElementById('animoEmoji').textContent = animo;
+                document.getElementById('estadoAnimo').style.display = 'block';
+            }
+        }
+
+        // ===== CHECK-IN =====
+        function confirmarCheckin() {
+            const b = document.getElementById('btnCheckin');
+            if (b.classList.contains('hecho')) { mostrarToast('Ya avisaste hoy 💚'); return; }
+            localStorage.setItem(hoyClave('cv_checkin_'), '1');
+            b.textContent = '✅ Ya avisaste hoy';
+            b.classList.add('hecho');
+            mostrarToast('💚 ¡Gracias por avisar!');
+        }
+
+        // ===== ÁNIMO =====
+        function elegirAnimo(emoji, texto) {
+            localStorage.setItem(hoyClave('cv_animo_'), emoji);
+            document.getElementById('contenedorAnimo').style.display = 'none';
+            document.getElementById('animoEmoji').textContent = emoji;
+            document.getElementById('estadoAnimo').style.display = 'block';
+            mostrarToast(emoji + ' ¡Gracias por contar!');
+        }
+        function volverAnimo() {
+            document.getElementById('estadoAnimo').style.display = 'none';
+            document.getElementById('contenedorAnimo').style.display = 'flex';
+        }
+
+        // ===== SOS =====
+        function activarSOS() {
+            mostrarToast('🚨 SOS activado - Enviando alerta...');
+            // Próximo paso: enchufar push + email + WhatsApp de Ruta Segura
         }
 
         // ===== NOTIFICACIONES =====
@@ -228,77 +228,34 @@
             try {
                 if (!('Notification' in window)) return;
                 const perm = await Notification.requestPermission();
-                if (perm === 'granted') {
-                    mostrarToast('🔔 Notificaciones activadas');
-                }
-            } catch (e) {
-                console.log('Error activando notificaciones:', e);
-            }
-        }
-
-        // ===== ÁNIMO CON LATIDO =====
-        function elegirAnimo(emoji, texto) {
-            // Marcar carita seleccionada
-            const caritas = document.querySelectorAll('.carita');
-            caritas.forEach(c => {
-                if (c.textContent === emoji) {
-                    c.classList.add('seleccionada');
-                } else {
-                    c.style.opacity = '0.3';
-                }
-            });
-            
-            // Guardar ánimo
-            const hoy = new Date().toISOString().split('T')[0];
-            localStorage.setItem('cv_animo_' + hoy, emoji);
-            
-            mostrarToast(emoji + ' ¡Gracias por contar!');
-        }
-
-        // ===== CHECK-IN =====
-        function confirmarCheckin() {
-            const hoy = new Date().toISOString().split('T')[0];
-            localStorage.setItem('cv_checkin_' + hoy, '1');
-            mostrarToast('💚 ¡Gracias por avisar!');
-        }
-
-        // ===== SOS =====
-        function activarSOS() {
-            mostrarToast('🚨 SOS activado - Enviando alerta...');
-            // Aquí irá la lógica completa del SOS de Ruta Segura
-            // con push, email y WhatsApp
+                if (perm === 'granted') mostrarToast('🔔 Notificaciones activadas');
+            } catch (e) {}
         }
 
         // ===== TOAST =====
         function mostrarToast(msg) {
             const t = document.getElementById('toast');
-            t.textContent = msg;
-            t.classList.add('show');
+            t.textContent = msg; t.classList.add('show');
             setTimeout(() => t.classList.remove('show'), 3000);
         }
 
         // ===== AL CARGAR =====
         window.addEventListener('DOMContentLoaded', () => {
-            // BORRAR ROL GUARDADO PARA FORZAR BIENVENIDA
-            localStorage.removeItem('cv_rol');
-            
-            const rolGuardado = localStorage.getItem('cv_rol');
-            if (rolGuardado) {
+            const rol = localStorage.getItem('cv_rol');
+            if (rol) {
                 document.getElementById('pantallaBienvenida').style.display = 'none';
-                if (rolGuardado === 'adulto') {
+                if (rol === 'adulto') {
                     document.getElementById('vistaAdulto').style.display = 'flex';
+                    restaurarEstadoHoy();
                 } else {
                     document.getElementById('vistaCuidador').style.display = 'block';
                 }
             }
         });
 
-        // ===== SERVICE WORKER =====
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./service-worker.js')
-                    .then(r => console.log('SW ok', r))
-                    .catch(e => console.log('SW error', e));
+                navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
             });
         }
     </script>
