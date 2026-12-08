@@ -315,14 +315,20 @@
     function setSection(s) { state.section = s; render(); }
 
     function header() {
-      return `<header class="topbar"><div class="topbar-inner">
-        <div class="brand"><div class="brand-mark" style="background:white;display:grid;place-items:center;">
-  <img src="./ginko.png" style="width:48px;height:48px;" alt="Ginko">
-</div>
-        <div class="brand-copy"><strong>Círculo Vital</strong><span>salud · seguridad · familia</span></div></div>
-        <button class="mode-status" onclick="irAlInicio()">${state.rol==='cuidador'?'🛡️ Soy cuidador':'👤 Mi teléfono'}</button>
-      </div></header>`;
-    }
+  const online = navigator.onLine;
+  return `<header class="topbar"><div class="topbar-inner">
+    <div class="brand"><div class="brand-mark" style="background:white;display:grid;place-items:center;">
+      <img src="./ginko.png" style="width:48px;height:48px;" alt="Ginko">
+    </div>
+    <div class="brand-copy"><strong>Círculo Vital</strong><span>salud · seguridad · familia</span></div></div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);padding:6px 12px;border-radius:99px;font-size:11px;font-weight:700;color:${online?'#86efac':'#fca5a5'};">
+        ${online?'✅ Conectado':'❌ Sin conexión'}
+      </span>
+      <button class="mode-status" onclick="irAlInicio()">${state.rol==='cuidador'?'🛡️ Soy cuidador':'👤 Mi teléfono'}</button>
+    </div>
+  </div></header>`;
+}
 
     function navigation() {
       const items = [['inicio','⌂','Inicio'],['salud','♡','Salud'],['seguridad','⌖','Seguridad'],['mas','＋','Más']];
