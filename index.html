@@ -132,7 +132,7 @@
     .checkin-card .mini-status { display: flex; align-items: center; gap: 8px; color: #8a6b2a; font-size: 13px; margin-bottom: 13px; }
     .checkin-card .mini-status .dot { background: var(--amber); box-shadow: 0 0 0 4px rgba(247,185,85,.16); }
 
-    #mapaReal { height: 300px; border-radius: 17px; overflow: hidden; border: 1px solid #c5ded6; }
+    #mapaReal { height: 400px; border-radius: 17px; overflow: hidden; border: 1px solid #c5ded6; }
     .map-legend { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 13px; color: var(--muted); font-size: 12px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; }
     .legend-swatch { width: 10px; height: 10px; border-radius: 50%; }
@@ -321,12 +321,12 @@
       <img src="./ginko.png" style="width:48px;height:48px;" alt="Ginko">
     </div>
     <div class="brand-copy"><strong>Círculo Vital</strong><span>salud · seguridad · familia</span></div></div>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <span style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);padding:6px 12px;border-radius:99px;font-size:11px;font-weight:700;color:${online?'#86efac':'#fca5a5'};">
-        ${online?'✅ Conectado':'❌ Sin conexión'}
-      </span>
-      <button class="mode-status" onclick="irAlInicio()">${state.rol==='cuidador'?'🛡️ Soy cuidador':'👤 Mi teléfono'}</button>
-    </div>
+   <div style="display:flex;align-items:center;gap:10px;">
+  <button class="mode-status" onclick="irAlInicio()">${state.rol==='cuidador'?'🛡️ Soy cuidador':'👤 Mi teléfono'}</button>
+  <span style="background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);padding:6px 12px;border-radius:99px;font-size:11px;font-weight:700;color:${online?'#86efac':'#fca5a5'};">
+    ${online?'✅ Conectado':'❌ Sin conexión'}
+  </span>
+</div>
   </div></header>`;
 }
 
@@ -335,9 +335,20 @@
       return `<nav class="tabbar">${items.map(([id,i,l])=>`<button class="tab ${state.section===id?'active':''}" data-section="${id}">${i} ${l}</button>`).join('')}</nav>`;
     }
 
+function fechaHoraActual() {
+  const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+  const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const ahora = new Date();
+  const dia = dias[ahora.getDay()];
+  const num = ahora.getDate();
+  const mes = meses[ahora.getMonth()];
+  const hora = String(ahora.getHours()).padStart(2,'0');
+  const min = String(ahora.getMinutes()).padStart(2,'0');
+  return `${dia} ${num} de ${mes} · ${hora}:${min}`;
+}
     function heroAdulto() {
       return `<div class="hero-saludo">
-        <p class="eyebrow">martes 7 de diciembre · 12:42</p>
+        <p class="eyebrow">${fechaHoraActual()}</p>
         <h1>Hola, Amelia. ☀️ Todo tranquilo</h1>
         <p class="sub">Tu familia sabe cómo encontrarte.</p>
         <div class="hero-pills">
@@ -776,6 +787,10 @@
       document.getElementById('pantallaBienvenida').style.display = 'none';
       render();
     }
+    setInterval(() => {
+  const el = document.querySelector('.hero-saludo .eyebrow');
+  if (el) el.textContent = fechaHoraActual();
+}, 60000);
   </script>
 </body>
 </html>
