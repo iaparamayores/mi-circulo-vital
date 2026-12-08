@@ -633,28 +633,24 @@
     }
 
     function buscarLugar(texto) {
-      if (!state.mapa) return;
-      const query = texto.toLowerCase();
-      const lugares = {
-        'farmacia': [-34.6017, -58.3756],
-        'plaza': [-34.5987, -58.3846],
-        'banco': [-34.6057, -58.3796],
-        'casa': [-34.6037, -58.3816],
-        'hospital': [-34.6097, -58.3736]
-      };
-      let encontrado = null;
-      for (const [nombre, coords] of Object.entries(lugares)) {
-        if (query.includes(nombre)) { encontrado = { nombre, coords }; break; }
-      }
-      if (encontrado) {
-        state.mapa.setView(encontrado.coords, 17);
+  if (!state.mapa) return;
+  
+  fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(texto)}&limit=1&countrycodes=ar`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.length > 0) {
+        const lat = parseFloat(data[0].lat);
+        const lon = parseFloat(data[0].lon);
+        state.mapa.setView([lat, lon], 16);
         const icono = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-        L.marker(encontrado.coords, { icon: icono }).addTo(state.mapa).bindPopup(`📍 ${encontrado.nombre}`).openPopup();
-        showToast(`📍 ${encontrado.nombre} encontrado`);
+        L.marker([lat, lon], { icon: icono }).addTo(state.mapa).bindPopup(`📍 ${data[0].display_name}`).openPopup();
+        showToast(`📍 ${data[0].display_name.split(',')[0]}`);
       } else {
-        showToast(`No encontré "${texto}" cerca`);
+        showToast(`No encontré "${texto}"`);
       }
-    }
+    })
+    .catch(() => showToast('Error de conexión'));
+}
 
     const consejos = [
       "💡 Mantené presionado el botón de emergencia por 3 segundos.",
