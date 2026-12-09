@@ -310,21 +310,6 @@ async function supabaseQuery(table, filters = '') {
   }
 }
 
-async function cargarMedicacion() {
-  const hoy = new Date().toISOString().split('T')[0];
-  const datos = await supabaseQuery('tomas_circulo', `&user_id=eq.b42705d3-da0a-44a0-82c5-b06f5c42b33d&fecha=eq.${hoy}`);
-  if (datos && datos.length > 0) {
-    state.medications = datos.map(t => ({
-      id: t.id,
-      time: t.hora || '00:00',
-      name: t.nombre,
-      detail: '',
-      taken: t.tomo === true
-    }));
-    render();
-  }
-}
-
     const app = document.querySelector('#app');
     const modalRoot = document.querySelector('#modal-root');
     const toast = document.querySelector('#toast');
