@@ -270,20 +270,60 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const state = {
-      rol: window.localStorage.getItem('cv_rol') || '',
-      section: 'inicio',
-      checkin: false, shared: false,
-      zones: { casa: true, plaza: true, farmacia: false },
-      medications: [
-        { id: 'enalapril', time: '08:00', name: 'Enalapril 10 mg', detail: '1 comprimido · todos los días', taken: true },
-        { id: 'vitamina', time: '13:00', name: 'Vitamina D', detail: '1 cápsula · con el almuerzo', taken: false },
-        { id: 'noche', time: '20:30', name: 'Control de presión', detail: 'Medir y anotar el resultado', taken: false }
-      ],
-      toastTimer: null, sosTimer: null,
-      mapa: null, mapaCuidador: null,
-      userMarker: null, zonaSegura: null,
-      watchId: null, currentLat: null, currentLon: null
-    };
+  rol: window.localStorage.getItem('cv_rol') || '',
+  section: 'inicio',
+  checkin: false, shared: false,
+  zones: { casa: true, plaza: true, farmacia: false },
+  medications: [
+    { id: 'enalapril', time: '08:00', name: 'Enalapril 10 mg', detail: '1 comprimido · todos los días', taken: true },
+    { id: 'vitamina', time: '13:00', name: 'Vitamina D', detail: '1 cápsula · con el almuerzo', taken: false },
+    { id: 'noche', time: '20:30', name: 'Control de presión', detail: 'Medir y anotar el resultado', taken: false }
+  ],
+  toastTimer: null, sosTimer: null,
+  mapa: null, mapaCuidador: null,
+  userMarker: null, zonaSegura: null,
+  watchId: null, currentLat: null, currentLon: null
+};   // ← ESTE CIERRE ES EL QUE FALTA/ESTÁ MAL UBICADO
+
+// ===== SUPABASE =====
+const SUPABASE_URL = 'https://vqezdcdalprvjdtdrqzx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_5RI8bz70kqj7H2TIX6H8uQ_LlZnQtKO';
+
+let deviceId = localStorage.getItem('cv_device_id');
+if (!deviceId) {
+  deviceId = 'device-' + Math.random().toString(36).substr(2, 9);
+  localStorage.setItem('cv_device_id', deviceId);
+}
+
+async function supabaseQuery(table, filters = '') {
+  try {
+    const url = filters 
+      ? `${SUPABASE_URL}/rest/v1/${table}?select=*${filters}`
+      : `${SUPABASE_URL}/rest/v1/${table}?select=*`;
+    const res = await fetch(url, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+    });
+    return await res.json();
+  } catch (e) {
+    console.error('Error Supabase:', e);
+    return [];
+  }
+}
+
+async function cargarMedicacion() {
+  const hoy = new Date().toISOString().split('T')[0];
+  const datos = await supabaseQuery('tomas_circulo', `&user_id=eq.b42705d3-da0a-44a0-82c5-b06f5c42b33d&fecha=eq.${hoy}`);
+  if (datos && datos.length > 0) {
+    state.medications = datos.map(t => ({
+      id: t.id,
+      time: t.hora || '00:00',
+      name: t.nombre,
+      detail: '',
+      taken: t.tomo === true
+    }));
+    render();
+  }
+}
 
     const app = document.querySelector('#app');
     const modalRoot = document.querySelector('#modal-root');
@@ -381,17 +421,35 @@ function fechaHoraActual() {
     }
 
     function medicationCard() {
-      const taken = state.medications.filter(m => m.taken).length;
-      return `<section class="card">
-        <div class="card-header"><div><p class="eyebrow">salud de hoy</p><h2>Medicaciones</h2><p>${taken} de ${state.medications.length} registradas</p></div><div class="icon-bubble mint">💊</div></div>
-        <div class="medication-list">${state.medications.map(m=>`<div class="med-row ${m.taken?'completed':''}">
-          <div class="med-main"><div class="med-time">${m.time}</div><div><div class="med-name">${m.name}</div><div class="med-detail">${m.detail}</div></div></div>
+  const taken = state.medications.filter(m => m.taken).length;
+  return `<section class="card">
+    <div class="card-header"><div><p class="eyebrow">salud de hoy</p><h2>Medicaciones</h2><p>${taken} de ${state.medications.length} registradas</p></div><div class="icon-bubble mint">💊</div></div>
+    <div class="medication-list" id="listaMeds">
+      ${state.medications.length === 0 
+        ? '<p style="color:var(--muted);text-align:center;padding:20px;">Cargando medicación...</p>' 
+        : state.medications.map(m=>`<div class="med-row ${m.taken?'completed':''}">
+          <div class="med-main"><div class="med-time">${m.hora || m.time}</div><div><div class="med-name">${m.nombre || m.name}</div><div class="med-detail">${m.dosis || m.detail}</div></div></div>
           <button class="check-chip ${m.taken?'done':''}" data-med="${m.id}">${m.taken?'✓ Listo':'Registrar'}</button>
-        </div>`).join('')}</div>
-        <div class="stock-line"><span>Stock de Enalapril</span><strong>18 comprimidos</strong></div>
-        <div class="progress"><span style="width:60%"></span></div>
-      </section>`;
-    }
+        </div>`).join('')}
+    </div>
+  </section>`;
+}
+
+async function cargarMedicacion() {
+  const hoy = new Date().toISOString().split('T')[0];
+  const datos = await supabaseQuery('tomas_circulo', `&user_id=eq.b42705d3-da0a-44a0-82c5-b42705d3&fecha=eq.${hoy}`);
+  
+  if (datos && datos.length > 0) {
+    state.medications = datos.map(t => ({
+      id: t.id,
+      time: t.hora || '00:00',
+      name: t.nombre,
+      detail: '',
+      taken: t.tomo === true
+    }));
+    render();
+  }
+}
 
     function checkinCard() {
       return `<section class="card checkin-card">
@@ -787,6 +845,9 @@ function fechaHoraActual() {
       document.getElementById('pantallaBienvenida').style.display = 'none';
       render();
     }
+    if (state.rol) {
+  cargarMedicacion();
+}
     setInterval(() => {
   const el = document.querySelector('.hero-saludo .eyebrow');
   if (el) el.textContent = fechaHoraActual();
