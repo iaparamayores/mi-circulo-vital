@@ -437,17 +437,31 @@ function fechaHoraActual() {
 
 async function cargarMedicacion() {
   const hoy = new Date().toISOString().split('T')[0];
-  const datos = await supabaseQuery('tomas_circulo', `&user_id=eq.b42705d3-da0a-44a0-82c5-b42705d3&fecha=eq.${hoy}`);
-  
-  if (datos && datos.length > 0) {
-    state.medications = datos.map(t => ({
-      id: t.id,
-      time: t.hora || '00:00',
-      name: t.nombre,
-      detail: '',
-      taken: t.tomo === true
-    }));
-    render();
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/tomas_circulo?select=*&user_id=eq.b42705d3-da0a-44a0-82c5-b06f5c42b33d&fecha=eq.${hoy}`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }
+    );
+    if (!res.ok) {
+      showToast(`⚠️ Error ${res.status}: ${res.statusText}`);
+      return;
+    }
+    const datos = await res.json();
+    if (datos && datos.length > 0) {
+      state.medications = datos.map(t => ({
+        id: t.id,
+        time: t.hora || '00:00',
+        name: t.nombre,
+        detail: '',
+        taken: t.tomo === true
+      }));
+      render();
+      showToast(`✅ ${datos.length} tomas cargadas de la nube`);
+    } else {
+      showToast(`⚠️ Respuesta vacía (0 filas)`);
+    }
+  } catch (e) {
+    showToast(`❌ ${e.message}`);
   }
 }
 
@@ -841,7 +855,7 @@ async function cargarMedicacion() {
       if (type === 'voz') iniciarVoz();
     }
 
-    if (state.rol) {
+,) {
       document.getElementById('pantallaBienvenida').style.display = 'none';
       render();
     }
