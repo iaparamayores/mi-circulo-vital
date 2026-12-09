@@ -813,45 +813,47 @@ async function cargarMedicacion() {
       document.querySelector('[data-close-sos]').addEventListener('click', () => { modalRoot.innerHTML = ''; showToast('🛡️ Emergencia simulada finalizada'); });
     }
 
-    function bindEvents() {
-      document.querySelectorAll('[data-med]').forEach(b => b.addEventListener('click', async () => {
-  const m = state.medications.find(x => x.id === b.dataset.med); if (!m) return;
-  const nuevoEstado = !m.taken;
-  m.taken = nuevoEstado;
-  render();
-  try {
-    const res = await fetch(
-      SUPABASE_URL + '/rest/v1/tomas_circulo?id=eq.' + m.id,
-      {
-        method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': 'Bearer ' + SUPABASE_KEY,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({ tomo: nuevoEstado })
+ function bindEvents() {
+  document.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => setSection(b.dataset.section)));
+  document.querySelectorAll('[data-med]').forEach(b => b.addEventListener('click', async () => {
+    const m = state.medications.find(x => x.id === b.dataset.med); if (!m) return;
+    const nuevoEstado = !m.taken;
+    m.taken = nuevoEstado;
+    render();
+    try {
+      const res = await fetch(
+        SUPABASE_URL + '/rest/v1/tomas_circulo?id=eq.' + m.id,
+        {
+          method: 'PATCH',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': 'Bearer ' + SUPABASE_KEY,
+            'Content-Type': 'application/json',
+            'Prefer': 'return=minimal'
+          },
+          body: JSON.stringify({ tomo: nuevoEstado })
+        }
+      );
+      if (res.ok) {
+        showToast(nuevoEstado ? '✅ ' + m.name + ' registrada en la nube' : '↩️ ' + m.name + ' desmarcada');
+      } else {
+        showToast('⚠️ Error al guardar: ' + res.status);
       }
-    );
-    if (res.ok) {
-      showToast(nuevoEstado ? '✅ ' + m.name + ' registrada en la nube' : '↩️ ' + m.name + ' desmarcada');
-    } else {
-      showToast('⚠️ Error al guardar: ' + res.status);
+    } catch (e) {
+      showToast('❌ ' + e.message);
     }
-  } catch (e) {
-    showToast('❌ ' + e.message);
-  }
-}));
-      document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => {
-        state.zones[b.dataset.zone] = !state.zones[b.dataset.zone]; showToast(state.zones[b.dataset.zone] ? '🏡 Zona activada' : 'Zona pausada'); render();
-      }));
-      document.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => action(b.dataset.action)));
+  }));
+  document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => {
+    state.zones[b.dataset.zone] = !state.zones[b.dataset.zone]; showToast(state.zones[b.dataset.zone] ? '🏡 Zona activada' : 'Zona pausada'); render();
+  }));
+  document.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => action(b.dataset.action)));
 
-      const vozBtn = document.getElementById('vozBtn');
-      const vozInput = document.getElementById('vozInput');
-      if (vozBtn) vozBtn.addEventListener('click', iniciarVoz);
-      if (vozInput) vozInput.addEventListener('keypress', (e) => { if (e.key === 'Enter' && vozInput.value.trim()) buscarLugar(vozInput.value); });
-    }
+  const vozBtn = document.getElementById('vozBtn');
+  const vozInput = document.getElementById('vozInput');
+  if (vozBtn) vozBtn.addEventListener('click', iniciarVoz);
+  if (vozInput) vozInput.addEventListener('keypress', (e) => { if (e.key === 'Enter' && vozInput.value.trim()) buscarLugar(vozInput.value); });
+}
+      
 
     function action(type) {
       if (type === 'sos') openSOS();
