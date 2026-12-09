@@ -1,18 +1,7 @@
-const CACHE_NAME = 'circulo-vital-v2';
+const CACHE_NAME = 'circulo-vital-v3';
 
 self.addEventListener('install', event => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll([
-        './',
-        './manifest.json',
-        './icon-192.png',
-        './icon-512.png',
-        './ginko.png'
-      ]);
-    })
-  );
 });
 
 self.addEventListener('activate', event => {
@@ -21,26 +10,20 @@ self.addEventListener('activate', event => {
       return Promise.all(
         names.filter(n => n !== CACHE_NAME).map(n => caches.delete(n))
       );
-    })
+    }).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', event => {
-  const url = event.request.url;
-  // El HTML siempre se busca en la red primero (para ver cambios al instante)
-  if (url.includes('index.html') || url.endsWith('/')) {
-    event.respondWith(
-      fetch(event.request)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
-          return res;
-        })
-        .catch(() => caches.match(event.request)) // si no hay internet, usa caché
-    );
+  const url = new URL(event.request.url);
+  
+  // El HTML NUNCA se cachea (siempre fresco desde GitHub)
+  if (url.pathname.endsWith('.html') || url.pathname === '/' || url.pathname.endsWith('/')) {
+    event.respondWith(fetch(event.request));
     return;
   }
-  // Imágenes y estilos: caché primero (más rápido)
+  
+  // Imágenes, CSS, JS: caché normal
   event.respondWith(
     caches.match(event.request).then(r => r || fetch(event.request))
   );
