@@ -269,8 +269,9 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    const state = {
+ const state = {
   rol: window.localStorage.getItem('cv_rol') || '',
+  userId: localStorage.getItem('cv_user_id') || null,
   section: 'inicio',
   checkin: false, shared: false,
   zones: { casa: true, plaza: true, farmacia: false },
@@ -420,15 +421,61 @@ function fechaHoraActual() {
   </section>`;
 }
 
+async function obtenerOCrearUsuario() {
+  // Buscar si ya existe un usuario con este device_id
+  const res = await fetch(
+    SUPABASE_URL + '/rest/v1/usuarios_circulo?select=*&device_id=eq.' + encodeURIComponent(deviceId) + '&limit=1',
+    {
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY
+      }
+    }
+  );
+  const datos = await res.json();
+  
+  if (datos && datos.length > 0) {
+    // Ya existe, devolver el primero
+    return datos[0];
+  } else {
+    // No existe, crear uno nuevo
+    const resCrear = await fetch(
+      SUPABASE_URL + '/rest/v1/usuarios_circulo',
+      {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation'
+        },
+        body: JSON.stringify({
+          nombre: 'Usuario',
+          device_id: deviceId,
+          rol: 'adulto'
+        })
+      }
+    );
+    const nuevoUsuario = await resCrear.json();
+    return nuevoUsuario[0];
+  }
+}
 async function cargarMedicacion() {
   const hoy = new Date().toISOString().split('T')[0];
+  
+  // Verificar que tengamos userId
+  if (!state.userId) {
+    showToast('⚠️ No hay usuario registrado');
+    return;
+  }
+  
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/tomas_circulo?select=*&user_id=eq.b42705d3-da0a-44a0-82c5-b06f5c42b33d&fecha=eq.${hoy}`,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }
+      SUPABASE_URL + '/rest/v1/tomas_circulo?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
     );
     if (!res.ok) {
-      showToast(`⚠️ Error ${res.status}: ${res.statusText}`);
+      showToast('⚠️ Error ' + res.status + ': ' + res.statusText);
       return;
     }
     const datos = await res.json();
@@ -441,12 +488,12 @@ async function cargarMedicacion() {
         taken: t.tomo === true
       }));
       render();
-      showToast(`✅ ${datos.length} tomas cargadas de la nube`);
+      showToast('✅ ' + datos.length + ' tomas cargadas de la nube');
     } else {
-      showToast(`⚠️ Respuesta vacía (0 filas)`);
+      showToast('⚠️ Sin tomas de hoy');
     }
   } catch (e) {
-    showToast(`❌ ${e.message}`);
+    showToast('❌ ' + e.message);
   }
 }
 
@@ -807,7 +854,7 @@ async function cargarMedicacion() {
     render();
     try {
       const res = await fetch(
-        SUPABASE_URL + '/rest/v1/tomas_circulo?id=eq.' + m.id,
+        SUPABASE_URL + '/rest/v1/tomas_circulo?id=eq.' + encodeURIComponent(m.id),
         {
           method: 'PATCH',
           headers: {
@@ -822,7 +869,8 @@ async function cargarMedicacion() {
       if (res.ok) {
         showToast(nuevoEstado ? '✅ ' + m.name + ' registrada en la nube' : '↩️ ' + m.name + ' desmarcada');
       } else {
-        showToast('⚠️ Error al guardar: ' + res.status);
+        const errText = await res.text();
+         showToast('⚠️ Error ' + res.status + ': ' + errText.substring(0, 80));
       }
     } catch (e) {
       showToast('❌ ' + e.message);
@@ -865,11 +913,22 @@ async function cargarMedicacion() {
       if (type === 'voz') iniciarVoz();
     }
 
-      if (state.rol) {
-      document.getElementById('pantallaBienvenida').style.display = 'none';
-      render();
+    if (state.rol) {
+  document.getElementById('pantallaBienvenida').style.display = 'none';
+  render();
+  
+  // Obtener o crear usuario y guardar su ID
+  obtenerOCrearUsuario().then(usuario => {
+    if (usuario && usuario.id) {
+      localStorage.setItem('cv_user_id', usuario.id);
+      state.userId = usuario.id;
+      console.log('Usuario ID:', usuario.id);
       cargarMedicacion();
+    } else {
+      console.error('No se pudo obtener usuario');
     }
+  });
+}
     setInterval(() => {
       const el = document.querySelector('.hero-saludo .eyebrow');
       if (el) el.textContent = fechaHoraActual();
