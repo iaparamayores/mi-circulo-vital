@@ -456,6 +456,28 @@ function heroAdulto() {
   </section>`;
 }
 
+async function pedirPermisoNotificaciones() {
+  if (!('Notification' in window)) {
+    console.log('Este navegador no soporta notificaciones');
+    return false;
+  }
+  if (Notification.permission === 'granted') return true;
+  if (Notification.permission !== 'denied') {
+    const permiso = await Notification.requestPermission();
+    return permiso === 'granted';
+  }
+  return false;
+}
+
+function enviarNotificacion(titulo, cuerpo) {
+  if (Notification.permission === 'granted') {
+    new Notification(titulo, {
+      body: cuerpo,
+      icon: './icon-192.png',
+      badge: './icon-192.png'
+    });
+  }
+}
 async function cargarMedicacion() {
   if (!state.userId) {
     showToast('⚠️ No hay usuario registrado');
@@ -529,11 +551,40 @@ async function cargarMedicacion() {
     }));
     
     render();
+    programarRecordatorios();
   } catch (e) {
     showToast('❌ ' + e.message);
   }
 }
 
+function programarRecordatorios() {
+  if (!pedirPermisoNotificaciones()) return;
+  
+  const ahora = new Date();
+  const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
+  
+  state.medications.forEach(m => {
+    if (m.taken) return;
+    
+    const [h, min] = (m.time || '00:00').split(':').map(Number);
+    const tomaMin = h * 60 + min;
+    const difMin = tomaMin - ahoraMin;
+    
+    if (difMin > 0 && difMin <= 60) {
+      setTimeout(() => {
+        enviarNotificacion('💊 Hora de tomar', m.name + ' · ' + m.detail);
+      }, difMin * 60 * 1000);
+    }
+  });
+  
+  const checkinMin = 21 * 60;
+  const difCheckin = checkinMin - ahoraMin;
+  if (difCheckin > 0 && difCheckin <= 60) {
+    setTimeout(() => {
+      enviarNotificacion('💚 Check-in nocturno', '¿Cómo estás? Avisale a tu familia que estás bien.');
+    }, difCheckin * 60 * 1000);
+  }
+}
     function checkinCard() {
       return `<section class="card checkin-card">
         <div class="mini-status"><span class="dot"></span>${state.checkin?'Check-in enviado hoy':'Check-in pendiente para esta noche'}</div>
@@ -1217,6 +1268,10 @@ async function vincularPorCodigo(codigo) {
       const el = document.querySelector('.hero-saludo .eyebrow');
       if (el) el.textContent = fechaHoraActual();
     }, 60000);
+    // Prueba temporal (la borramos después)
+setTimeout(() => {
+  enviarNotificacion('🧪 Prueba', 'Si ves esto, las notificaciones funcionan');
+}, 3000);
   </script>
 </body>
 </html>
