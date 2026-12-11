@@ -385,17 +385,39 @@ function fechaHoraActual() {
   const min = String(ahora.getMinutes()).padStart(2,'0');
   return `${dia} ${num} de ${mes} · ${hora}:${min}`;
 }
-    function heroAdulto() {
-      return `<div class="hero-saludo">
-        <p class="eyebrow">${fechaHoraActual()}</p>
-        <h1>Hola, Amelia. ☀️ Todo tranquilo</h1>
-        <p class="sub">Tu familia sabe cómo encontrarte.</p>
-        <div class="hero-pills">
-          <span class="pill" data-action="checkin">💚 ${state.checkin?'Ya avisé':'Estoy bien'}</span>
-          <span class="pill amber">⏰ Próxima medicación: 13:00</span>
-        </div>
-      </div>`;
+   function proximaMedicacion() {
+  const ahora = new Date();
+  const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
+  let proxima = null;
+  let minDif = Infinity;
+  
+  state.medications.forEach(m => {
+    if (m.taken) return;
+    const [h, min] = (m.time || '00:00').split(':').map(Number);
+    const tomaMin = h * 60 + min;
+    let dif = tomaMin - ahoraMin;
+    if (dif < 0) dif += 1440; // si ya pasó, es la de mañana
+    if (dif < minDif) {
+      minDif = dif;
+      proxima = m;
     }
+  });
+  
+  if (!proxima) return 'No hay más tomas hoy';
+  return '⏰ Próxima: ' + proxima.name + ' · ' + proxima.time;
+}
+
+function heroAdulto() {
+  return `<div class="hero-saludo">
+    <p class="eyebrow">${fechaHoraActual()}</p>
+    <h1>Hola, Amelia. ☀️ Todo tranquilo</h1>
+    <p class="sub">Tu familia sabe cómo encontrarte.</p>
+    <div class="hero-pills">
+      <span class="pill" data-action="checkin">💚 ${state.checkin?'Ya avisé':'Estoy bien'}</span>
+      <span class="pill amber">${proximaMedicacion()}</span>
+    </div>
+  </div>`;
+}
 
     function sosCard() {
       return `<section class="card sos-card">
@@ -1036,7 +1058,7 @@ function openVinculacion() {
     render();
     try {
       const res = await fetch(
-        SUPABASE_URL + '/rest/v1/tomas_circulo?id=eq.' + encodeURIComponent(m.id),
+        SUPABASE_URL + '/rest/v1/tomas_circulo?toma_id=eq.' + encodeURIComponent(m.id) + '&user_id=eq.' + state.userId + '&fecha=eq.' + new Date().toISOString().split('T')[0],
         {
           method: 'PATCH',
           headers: {
