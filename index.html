@@ -435,37 +435,53 @@ function fechaHoraActual() {
 }
 
 async function cargarMedicacion() {
-  const hoy = new Date().toISOString().split('T')[0];
-  
-  // Verificar que tengamos userId
   if (!state.userId) {
     showToast('⚠️ No hay usuario registrado');
     return;
   }
   
+  const hoy = new Date().toISOString().split('T')[0];
+  
   try {
-    const res = await fetch(
+    // 1. Cargar el plan de medicación (recetario)
+    const resPlan = await fetch(
+      SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc',
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
+    );
+    const plan = await resPlan.json();
+    
+    if (!plan || plan.length === 0) {
+      // Si no hay plan, mostrar mensaje vacío
+      state.medications = [];
+      render();
+      showToast('⚠️ Sin medicación cargada');
+      return;
+    }
+    
+    // 2. Cargar las tomas de hoy (para saber cuáles ya se tomaron)
+    const resTomas = await fetch(
       SUPABASE_URL + '/rest/v1/tomas_circulo?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy,
       { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
     );
-    if (!res.ok) {
-      showToast('⚠️ Error ' + res.status + ': ' + res.statusText);
-      return;
+    const tomas = await resTomas.json();
+    
+    // 3. Crear un mapa de tomas por plan_id para buscar rápido
+    const tomasMap = {};
+    if (tomas) {
+      tomas.forEach(t => { tomasMap[t.toma_id] = t.tomo; });
     }
-    const datos = await res.json();
-    if (datos && datos.length > 0) {
-      state.medications = datos.map(t => ({
-        id: t.id,
-        time: t.hora || '00:00',
-        name: t.nombre,
-        detail: '',
-        taken: t.tomo === true
-      }));
-      render();
-      showToast('✅ ' + datos.length + ' tomas cargadas de la nube');
-    } else {
-      showToast('⚠️ Sin tomas de hoy');
-    }
+    
+    // 4. Armar la lista de medicaciones combinando plan + tomas
+    state.medications = plan.map(p => ({
+      id: p.id,
+      time: p.hora || '00:00',
+      name: p.nombre,
+      detail: (p.dosis || '') + ' · ' + (p.comprimidos || 1) + ' compr.',
+      taken: tomasMap[p.id] === true
+    }));
+    
+    render();
+    showToast('✅ ' + plan.length + ' medicaciones cargadas');
   } catch (e) {
     showToast('❌ ' + e.message);
   }
