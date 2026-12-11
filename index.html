@@ -465,7 +465,7 @@ async function cargarMedicacion() {
   const hoy = new Date().toISOString().split('T')[0];
   
   try {
-    // 1. Cargar el plan de medicación (recetario)
+    // 1. Cargar el plan de medicación
     const resPlan = await fetch(
       SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc',
       { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
@@ -473,27 +473,53 @@ async function cargarMedicacion() {
     const plan = await resPlan.json();
     
     if (!plan || plan.length === 0) {
-      // Si no hay plan, mostrar mensaje vacío
       state.medications = [];
       render();
       showToast('⚠️ Sin medicación cargada');
       return;
     }
     
-    // 2. Cargar las tomas de hoy (para saber cuáles ya se tomaron)
+    // 2. Cargar las tomas de hoy
     const resTomas = await fetch(
       SUPABASE_URL + '/rest/v1/tomas_circulo?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy,
       { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
     );
     const tomas = await resTomas.json();
     
-    // 3. Crear un mapa de tomas por plan_id para buscar rápido
+    // 3. Crear mapa de tomas existentes
     const tomasMap = {};
     if (tomas) {
       tomas.forEach(t => { tomasMap[t.toma_id] = t.tomo; });
     }
     
-    // 4. Armar la lista de medicaciones combinando plan + tomas
+    // 4. Crear las filas faltantes en tomas_circulo
+    const headers = {
+      'apikey': SUPABASE_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=minimal'
+    };
+    
+    for (const p of plan) {
+      if (!(p.id in tomasMap)) {
+        // No existe, crearla
+        await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            user_id: state.userId,
+            nombre: p.nombre,
+            toma_id: p.id,
+            fecha: hoy,
+            hora: p.hora,
+            tomo: false
+          })
+        });
+        tomasMap[p.id] = false;
+      }
+    }
+    
+    // 5. Armar la lista final
     state.medications = plan.map(p => ({
       id: p.id,
       time: p.hora || '00:00',
@@ -503,7 +529,6 @@ async function cargarMedicacion() {
     }));
     
     render();
-    showToast('✅ ' + plan.length + ' medicaciones cargadas');
   } catch (e) {
     showToast('❌ ' + e.message);
   }
@@ -975,7 +1000,7 @@ if (modal) {
     eliminarMedicacion(b.dataset.delMed).then(() => {
       showToast('🗑 ' + b.dataset.nom + ' eliminada');
       openMiMedicacion();
-      cargarMedicacion();
+      cargarMedicacion(); 
     });
   }));
 
