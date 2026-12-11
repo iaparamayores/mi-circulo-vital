@@ -470,12 +470,15 @@ async function pedirPermisoNotificaciones() {
 }
 
 function enviarNotificacion(titulo, cuerpo) {
-  if (Notification.permission === 'granted') {
+  if ('Notification' in window && Notification.permission === 'granted') {
     new Notification(titulo, {
       body: cuerpo,
       icon: './icon-192.png',
       badge: './icon-192.png'
     });
+  } else {
+    // Fallback: mostrar toast si no hay notificaciones
+    showToast(titulo + ' · ' + cuerpo);
   }
 }
 async function cargarMedicacion() {
