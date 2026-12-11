@@ -904,6 +904,11 @@ async function openMiMedicacion() {
       </div>`).join('');
 
   modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="text-align:left">
+  // Evitar que los clicks dentro del modal cierren el backdrop
+const modal = modalRoot.querySelector('.modal');
+if (modal) {
+  modal.addEventListener('click', e => e.stopPropagation());
+}
     <div class="modal-icon" style="background:var(--mint)">💊</div>
     <h2 style="text-align:center">Mi medicación</h2>
     <div id="listaPlan" style="margin:14px 0">${lista}</div>
@@ -924,8 +929,9 @@ async function openMiMedicacion() {
   </div></div>`;
 
   modalRoot.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', e => {
-    if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = '';
-  }));
+  // Solo cerrar si se hizo clic directamente en el backdrop (no en el modal ni sus hijos)
+  if (e.target === b) modalRoot.innerHTML = '';
+}));
 
   modalRoot.querySelectorAll('[data-del-med]').forEach(b => b.addEventListener('click', () => {
     eliminarMedicacion(b.dataset.delMed).then(() => {
