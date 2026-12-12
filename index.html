@@ -1302,28 +1302,19 @@ setTimeout(() => {
 }, 3000);
 
 function activarNotificaciones() {
-  showToast('🔔 Paso 1: Verificando...');
-  
   if (window.location.protocol === 'file:') {
-    showToast('🔔 Paso 2: Modo local - simulando');
-    setTimeout(() => {
-      showToast('🔔 [Simulación] Recordatorio: Aspirina prevent');
-    }, 1000);
+    showToast('🔔 Las notificaciones solo funcionan en GitHub Pages');
     return;
   }
-  
-  showToast('🔔 Paso 3: HTTPS - verificando Notification');
   
   if (!('Notification' in window)) {
-    showToast('❌ Paso 4: Notification no existe');
+    showToast('🔔 Tu navegador no soporta notificaciones');
     return;
   }
   
-  showToast('🔔 Paso 5: Permission = ' + Notification.permission);
-  
   if (Notification.permission === 'granted') {
-    showToast('✅ Ya activadas');
-    enviarNotificacion('🔔 Test', 'Funciona');
+    enviarNotificacion('🔔 Ya activadas', 'Vas a recibir recordatorios de medicación y check-in');
+    showToast('✅ Notificaciones activas');
     return;
   }
   
@@ -1332,21 +1323,16 @@ function activarNotificaciones() {
     return;
   }
   
-  showToast('🔔 Paso 6: Pidiendo permiso...');
-  
-  Notification.requestPermission()
-    .then(permiso => {
-      showToast('🔔 Paso 7: Permiso = ' + permiso);
-      if (permiso === 'granted') {
-        enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios');
-        showToast('✅ Listo');
-      } else {
-        showToast('⚠️ Denegado');
-      }
-    })
-    .catch(err => {
-      showToast('❌ Error: ' + err.message);
-    });
+  Notification.requestPermission().then(permiso => {
+    if (permiso === 'granted') {
+      enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios');
+      showToast('✅ Notificaciones activadas');
+    } else {
+      showToast('⚠️ Permiso denegado');
+    }
+  }).catch(() => {
+    showToast('⚠️ Error al pedir permiso');
+  });
 }
   
 </script>
