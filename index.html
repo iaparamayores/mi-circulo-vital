@@ -922,6 +922,9 @@ function programarRecordatorios() {
         <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left">
   <span style="font-size:20px">🔔</span>
   <div>
+    <button class="action-btn" onclick="activarNotificaciones()" style="justify-content:flex-start;text-align:left">
+  <span style="font-size:20px">🔔</span>
+  <div>
     <div style="font-weight:700">Activar notificaciones</div>
     <div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div>
   </div>
@@ -1292,6 +1295,21 @@ async function vincularPorCodigo(codigo) {
 setTimeout(() => {
   enviarNotificacion('🧪 Prueba', 'Si ves esto, las notificaciones funcionan');
 }, 3000);
+function activarNotificaciones() {
+  showToast('🔔 Botón tocado...');
+  if ('Notification' in window) {
+    Notification.requestPermission().then(permiso => {
+      if (permiso === 'granted') {
+        enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios');
+        showToast('✅ Notificaciones activadas');
+      } else {
+        showToast('⚠️ Permiso denegado');
+      }
+    });
+  } else {
+    showToast('🔔 Notificaciones no soportadas en este navegador');
+  }
+}
   </script>
 </body>
 </html>
