@@ -1347,7 +1347,7 @@ function activarNotificaciones() {
 </script>
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./service-worker').then(reg => {
+      navigator.serviceWorker.register('./service-worker.js').then(reg => {
         console.log('SW registrado:', reg.scope);
       }).catch(err => {
         console.log('Error SW:', err);
