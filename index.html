@@ -1343,8 +1343,9 @@ function activarNotificaciones() {
       showToast('❌ Error: ' + err.message);
     });
 }
-  </script>  
-        <script>
+  
+</script>
+  <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').then(reg => {
         console.log('SW registrado:', reg.scope);
@@ -1357,4 +1358,3 @@ function activarNotificaciones() {
   <script>eruda.init();</script>
 </body>
 </html>
-
