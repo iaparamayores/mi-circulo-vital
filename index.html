@@ -1296,10 +1296,7 @@ async function vincularPorCodigo(codigo) {
       const el = document.querySelector('.hero-saludo .eyebrow');
       if (el) el.textContent = fechaHoraActual();
     }, 60000);
-    // Prueba temporal (la borramos después)
-setTimeout(() => {
-  enviarNotificacion('🧪 Prueba', 'Si ves esto, las notificaciones funcionan');
-}, 3000);
+
 
 function activarNotificaciones() {
   if (window.location.protocol === 'file:') {
