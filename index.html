@@ -1295,34 +1295,56 @@ async function vincularPorCodigo(codigo) {
 setTimeout(() => {
   enviarNotificacion('🧪 Prueba', 'Si ves esto, las notificaciones funcionan');
 }, 3000);
+
 function activarNotificaciones() {
-  showToast('🔔 Botón tocado...');
+  showToast('🔔 Verificando notificaciones...');
   
-  // Si estamos en archivo local, simulamos
+  // CASO 1: Archivo local (file://)
   if (window.location.protocol === 'file:') {
     setTimeout(() => {
       showToast('🔔 [Simulación] Recordatorio: Aspirina prevent · 50 · 1 compr.');
     }, 1000);
     setTimeout(() => {
-      showToast('✅ En GitHub Pages esto sería una notificación real');
+      showToast('💡 Subí a GitHub Pages para notificaciones reales');
     }, 3000);
     return;
   }
   
-  // Si estamos en HTTPS, pedimos permiso real
-  if ('Notification' in window) {
-    Notification.requestPermission().then(permiso => {
-      if (permiso === 'granted') {
-        enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios');
-        showToast('✅ Notificaciones activadas');
-      } else {
-        showToast('⚠️ Permiso denegado');
-      }
-    }).catch(() => {
-      showToast('⚠️ Error al pedir permiso');
-    });
-  } else {
-    showToast('🔔 Notificaciones no soportadas');
+  // CASO 2: HTTPS pero Notification no existe
+  if (!('Notification' in window)) {
+    showToast('🔔 Tu navegador no soporta notificaciones');
+    return;
+  }
+  
+  // CASO 3: Ya tenemos permiso
+  if (Notification.permission === 'granted') {
+    enviarNotificacion('🔔 Ya activadas', 'Vas a recibir recordatorios');
+    showToast('✅ Notificaciones ya estaban activas');
+    return;
+  }
+  
+  // CASO 4: Permiso denegado antes
+  if (Notification.permission === 'denied') {
+    showToast('⚠️ Las notificaciones están bloqueadas. Andá a Ajustes del navegador para activarlas.');
+    return;
+  }
+  
+  // CASO 5: Pedir permiso real (con try/catch)
+  try {
+    Notification.requestPermission()
+      .then(permiso => {
+        if (permiso === 'granted') {
+          enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios');
+          showToast('✅ Notificaciones activadas');
+        } else {
+          showToast('⚠️ Permiso denegado');
+        }
+      })
+      .catch(err => {
+        showToast('⚠️ Error: ' + err.message);
+      });
+  } catch (err) {
+    showToast('⚠️ Error al pedir permiso');
   }
 }
       
