@@ -1297,6 +1297,19 @@ setTimeout(() => {
 }, 3000);
 function activarNotificaciones() {
   showToast('🔔 Botón tocado...');
+  
+  // Si estamos en archivo local, simulamos
+  if (window.location.protocol === 'file:') {
+    setTimeout(() => {
+      showToast('🔔 [Simulación] Recordatorio: Aspirina prevent · 50 · 1 compr.');
+    }, 1000);
+    setTimeout(() => {
+      showToast('✅ En GitHub Pages esto sería una notificación real');
+    }, 3000);
+    return;
+  }
+  
+  // Si estamos en HTTPS, pedimos permiso real
   if ('Notification' in window) {
     Notification.requestPermission().then(permiso => {
       if (permiso === 'granted') {
@@ -1305,11 +1318,15 @@ function activarNotificaciones() {
       } else {
         showToast('⚠️ Permiso denegado');
       }
+    }).catch(() => {
+      showToast('⚠️ Error al pedir permiso');
     });
   } else {
-    showToast('🔔 Notificaciones no soportadas en este navegador');
+    showToast('🔔 Notificaciones no soportadas');
   }
 }
+      
+        
   </script>
 </body>
 </html>
