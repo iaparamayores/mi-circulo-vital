@@ -1333,28 +1333,28 @@ function activarNotificaciones() {
 }
   
 </script>
- <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.js" async></script>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.js" async></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(function(OneSignal) {
-      OneSignal.init({
+    OneSignalDeferred.push(async function(OneSignal) {
+      await OneSignal.init({
         appId: "697126ee-0ddc-48bf-a98e-c79f359bfbd4",
-        serviceWorkerPath: '/mi-circulo-vital/service-worker.js',
-        serviceWorkerRegister: false,
-        notifyButton: { enable: false }
+        serviceWorkerPath: '/mi-circulo-vital/service-worker.js'
       });
-
-      // 👇 LO IMPORTANTE: suscribir al usuario
+      
+      console.log('OneSignal inicializado');
+      console.log('Permiso notificaciones:', Notification.permission);
+      
+      // Suscribir al usuario
       if (Notification.permission === 'granted') {
-        OneSignal.User.pushSubscription.optIn();
-        console.log('✅ OneSignal: optIn enviado');
+        try {
+          await OneSignal.User.pushSubscription.optIn();
+          console.log('✅ Suscriptor registrado en OneSignal');
+        } catch (e) {
+          console.log('❌ Error optIn:', e);
+        }
       } else {
-        Notification.requestPermission().then(p => {
-          if (p === 'granted') {
-            OneSignal.User.pushSubscription.optIn();
-            console.log('✅ OneSignal: optIn tras permiso');
-          }
-        });
+        console.log('⚠️ Permiso no dado, esperando...');
       }
     });
 
