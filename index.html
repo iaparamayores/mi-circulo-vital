@@ -1333,17 +1333,31 @@ function activarNotificaciones() {
 }
   
 </script>
-  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.js" async></script>
+ <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.js" async></script>
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(function(OneSignal) {
       OneSignal.init({
         appId: "697126ee-0ddc-48bf-a98e-c79f359bfbd4",
-        serviceWorkerPath: '/mi-circulo-vital/service-worker.js'
+        serviceWorkerPath: '/mi-circulo-vital/service-worker.js',
+        serviceWorkerRegister: false,
+        notifyButton: { enable: false }
       });
+
+      // 👇 LO IMPORTANTE: suscribir al usuario
+      if (Notification.permission === 'granted') {
+        OneSignal.User.pushSubscription.optIn();
+        console.log('✅ OneSignal: optIn enviado');
+      } else {
+        Notification.requestPermission().then(p => {
+          if (p === 'granted') {
+            OneSignal.User.pushSubscription.optIn();
+            console.log('✅ OneSignal: optIn tras permiso');
+          }
+        });
+      }
     });
 
-    // Registro del service worker para caché (lo mantenemos)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./service-worker.js').then(reg => {
         console.log('SW registrado:', reg.scope);
