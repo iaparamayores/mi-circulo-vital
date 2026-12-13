@@ -1333,7 +1333,17 @@ function activarNotificaciones() {
 }
   
 </script>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.js" async></script>
   <script>
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(function(OneSignal) {
+      OneSignal.init({
+        appId: "697126ee-0ddc-48bf-a98e-c79f359bfbd4",
+        serviceWorkerPath: '/service-worker.js'
+      });
+    });
+
+    // Registro del service worker para caché (lo mantenemos)
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./service-worker.js').then(reg => {
         console.log('SW registrado:', reg.scope);
@@ -1341,6 +1351,7 @@ function activarNotificaciones() {
         console.log('Error SW:', err);
       });
     }
+  </script>
   </script>
   <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
   <script>eruda.init();</script>
