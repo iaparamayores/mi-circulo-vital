@@ -1359,13 +1359,6 @@ function activarNotificaciones() {
       }
     });
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./service-worker.js').then(reg => {
-        console.log('SW registrado:', reg.scope);
-      }).catch(err => {
-        console.log('Error SW:', err);
-      });
-    }
   </script>
   
   <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
