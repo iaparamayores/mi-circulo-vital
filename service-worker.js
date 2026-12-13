@@ -1,3 +1,5 @@
+importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDKWorker.js");
+
 const CACHE_NAME = 'circulo-vital-v3';
 
 self.addEventListener('install', event => {
