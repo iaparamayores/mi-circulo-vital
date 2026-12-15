@@ -495,6 +495,24 @@ function enviarNotificacion(titulo, cuerpo) {
     showToast('🔔 ' + titulo + ' · ' + cuerpo);
   });
 }
+    // ===== UBICACIÓN REAL (puente con Supabase, como Ruta) =====
+function compartirActivado() { return localStorage.getItem('cv_compartir') === 'true'; }
+
+async function subirUbicacionCirculo() {
+  if (!state.userId || !compartirActivado() || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(async pos => {
+    state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
+    try {
+      await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta', {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY,
+                   'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ user_id: state.userId, lat: pos.coords.latitude,
+                               lon: pos.coords.longitude, precision: pos.coords.accuracy })
+      });
+    } catch (e) { console.log('subir ubic:', e.message); }
+  }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+}
 
 // ===== MOTOR DE RECORDATORIOS: avisa las tomas ya vencidas sin confirmar =====
 function revisarTomasVencidas() {
