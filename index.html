@@ -1296,19 +1296,58 @@ function mostrarCartelSOSCuidador(lat, lon) {
 }
 
 async function activarSOSReal() {
-  if (!state.permisos.alertas) { showToast('⚠️ Las alertas están desactivadas'); return; }
   sosActivo = true;
   let lat = state.currentLat || null, lon = state.currentLon || null;
+  
+  // 1. Insertar en Supabase (para que el radar del cuidador lo detecte)
   try {
-    await fetch(SUPABASE_URL + '/rest/v1/sos_ruta', { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ user_id: state.userId, lat: lat, lon: lon, estado: 'activado' }) });
+    await fetch(SUPABASE_URL + '/rest/v1/sos_ruta', { 
+      method: 'POST', 
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, 
+      body: JSON.stringify({ user_id: state.userId, lat: lat, lon: lon, estado: 'activado' }) 
+    });
   } catch (e) { console.error('SOS insert:', e); }
+  
+  // 2. Enviar email al cuidador
   try {
-    await fetch('https://formsubmit.co/ajax/puertocolibri@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ _subject: '🚨 SOS Círculo Vital - ' + new Date().toLocaleString(), mensaje: 'Se activó el botón de emergencia.', ubicacion: lat != null ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)' }) });
+    await fetch('https://formsubmit.co/ajax/puertocolibri@gmail.com', { 
+      method: 'POST', 
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, 
+      body: JSON.stringify({ 
+        _subject: '🚨 SOS Círculo Vital - ' + new Date().toLocaleString(), 
+        mensaje: 'Se activó el botón de emergencia.', 
+        ubicacion: lat != null ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)' 
+      }) 
+    });
   } catch (e) { console.error('SOS email:', e); }
-  mostrarCartelSOS(lat, lon);
-  sonarAlarma();
-  vibrarAlarma();
-  showToast('🚨 SOS activado. Avisamos a tu contacto.');
+  
+  // 3. Mostrar pantalla BLANCA tranquilizadora al ADULTO (sin sirena, sin rojo)
+  mostrarPantallaTranquilaAdulto();
+  
+  showToast('💙 Ya avisamos a tu familia');
+}
+function mostrarPantallaTranquilaAdulto() {
+  let d = document.getElementById('pantallaSOSAdulto');
+  if (!d) {
+    d = document.createElement('div');
+    d.id = 'pantallaSOSAdulto';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(255,255,255,0.97);color:#1f2937;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;';
+    document.body.appendChild(d);
+  }
+  d.innerHTML = `
+    <div style="font-size:80px;margin-bottom:10px">💙</div>
+    <div style="font-size:24px;font-weight:bold;margin:10px 0;color:#0b6b5b">Tu aviso ya salió</div>
+    <div style="font-size:16px;color:#6b7280;max-width:320px;line-height:1.5;margin:10px 0">
+      Tu familia ya recibió la alerta con tu ubicación.
+      <br><br>
+      Mantené la calma. Si ya no necesitás ayuda, tocá el botón para cerrar.
+    </div>
+    <button onclick="document.getElementById('pantallaSOSAdulto').style.display='none'" 
+      style="background:#0b6b5b;color:white;border:none;font-size:18px;padding:16px 32px;border-radius:14px;margin-top:20px;cursor:pointer;box-shadow:0 4px 12px rgba(11,107,91,0.3);">
+      ✅ Entendido, ya estoy bien
+    </button>
+  `;
+  d.style.display = 'flex';
 }
 
 function openSOS() {
