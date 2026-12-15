@@ -65,7 +65,6 @@
     .brand-copy strong { font-family: Fraunces, serif; font-size: 21px; letter-spacing: -.02em; }
     .brand-copy span { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
     .mode-status { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); color: white; padding: 10px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
-    .mode-status span { opacity: .7; font-weight: 500; }
 
     .page { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 22px 110px; flex: 1; }
     .eyebrow { color: var(--teal); font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin: 0 0 7px; }
@@ -271,7 +270,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
  const state = {
- codigoVinculacion: localStorage.getItem('cv_codigo_vinculacion') || null,
+  codigoVinculacion: localStorage.getItem('cv_codigo_vinculacion') || null,
   rol: window.localStorage.getItem('cv_rol') || '',
   userId: localStorage.getItem('cv_user_id') || null,
   adultoId: null,
@@ -288,7 +287,7 @@
   mapa: null, mapaCuidador: null,
   userMarker: null, zonaSegura: null,
   watchId: null, currentLat: null, currentLon: null
-};   
+};
 
 // ===== SUPABASE =====
 const SUPABASE_URL = 'https://vqezdcdalprvjdtdrqzx.supabase.co';
@@ -300,26 +299,9 @@ if (!deviceId) {
   localStorage.setItem('cv_device_id', deviceId);
 }
 
-async function supabaseQuery(table, filters = '') {
-  try {
-    const url = filters 
-      ? `${SUPABASE_URL}/rest/v1/${table}?select=*${filters}`
-      : `${SUPABASE_URL}/rest/v1/${table}?select=*`;
-    const res = await fetch(url, {
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
-    });
-    return await res.json();
-  } catch (e) {
-    console.error('Error Supabase:', e);
-    return [];
-  }
-}
-
     const app = document.querySelector('#app');
     const modalRoot = document.querySelector('#modal-root');
     const toast = document.querySelector('#toast');
-    function calcularDistancia(a,b,c,d){const R=6371000,dLa=(c-a)*Math.PI/180,dLo=(d-b)*Math.PI/180,x=Math.sin(dLa/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dLo/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
-async function obtenerDireccion(lat,lon){try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&accept-language=es`);if(!r.ok)return null;const d=await r.json();return d.display_name?d.display_name.split(',').slice(0,2).join(', '):null;}catch(e){return null;}}
 
     function showToast(m){ toast.textContent=m; toast.classList.add('show'); clearTimeout(state.toastTimer); state.toastTimer=setTimeout(()=>toast.classList.remove('show'),3000); }
 
@@ -342,7 +324,7 @@ async function obtenerDireccion(lat,lon){try{const r=await fetch(`https://nomina
     }
     if (rol === 'cuidador') {
       state.adultoId = u.usuario_vinculado_id || null;
-      if (state.adultoId) cargarEstadoAdulto();
+      if (state.adultoId) { cargarEstadoAdulto(); iniciarRadarSOS(); }
     } else {
       cargarMedicacion();
       cargarCheckinDeHoy();
@@ -350,18 +332,13 @@ async function obtenerDireccion(lat,lon){try{const r=await fetch(`https://nomina
   });
 }
 
-    function irAlInicio() {
-      state.section = 'inicio';
-      render();
-    }
-
+    function irAlInicio() { state.section = 'inicio'; render(); }
     function resetRole() {
       window.localStorage.removeItem('cv_rol');
       state.rol = '';
       document.getElementById('pantallaBienvenida').style.display = 'flex';
       app.innerHTML = '';
     }
-
     function setSection(s) { state.section = s; render(); }
 
     function header() {
@@ -389,33 +366,20 @@ function fechaHoraActual() {
   const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   const ahora = new Date();
-  const dia = dias[ahora.getDay()];
-  const num = ahora.getDate();
-  const mes = meses[ahora.getMonth()];
-  const hora = String(ahora.getHours()).padStart(2,'0');
-  const min = String(ahora.getMinutes()).padStart(2,'0');
-  return `${dia} ${num} de ${mes} · ${hora}:${min}`;
+  return `${dias[ahora.getDay()]} ${ahora.getDate()} de ${meses[ahora.getMonth()]} · ${String(ahora.getHours()).padStart(2,'0')}:${String(ahora.getMinutes()).padStart(2,'0')}`;
 }
-   function proximaMedicacion() {
-  const ahora = new Date();
-  const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
-  let proxima = null;
-  let minDif = Infinity;
-  
+
+function proximaMedicacion() {
+  const ahoraMin = new Date().getHours() * 60 + new Date().getMinutes();
+  let proxima = null, minDif = Infinity;
   state.medications.forEach(m => {
     if (m.taken) return;
     const [h, min] = (m.time || '00:00').split(':').map(Number);
-    const tomaMin = h * 60 + min;
-    let dif = tomaMin - ahoraMin;
-    if (dif < 0) dif += 1440; // si ya pasó, es la de mañana
-    if (dif < minDif) {
-      minDif = dif;
-      proxima = m;
-    }
+    let dif = (h * 60 + min) - ahoraMin;
+    if (dif < 0) dif += 1440;
+    if (dif < minDif) { minDif = dif; proxima = m; }
   });
-  
-  if (!proxima) return 'No hay más tomas hoy';
-  return '⏰ Próxima: ' + proxima.name + ' · ' + proxima.time;
+  return proxima ? '⏰ Próxima: ' + proxima.name + ' · ' + proxima.time : 'No hay más tomas hoy';
 }
 
 function heroAdulto() {
@@ -441,7 +405,7 @@ function heroAdulto() {
 
     function quickActions() {
       return `<div class="quick-actions">
-        <button class="action-btn soft-blue" data-action="share">📍 Compartir ubicación</button>
+        <button class="action-btn soft-blue" data-action="share">📍 ${compartirActivado() ? 'Compartiendo' : 'Compartir ubicación'}</button>
         <button class="action-btn soft-mint" data-action="arrived">🏠 Llegué bien</button>
         <button class="action-btn soft-amber" data-section="salud">💊 Ver medicación</button>
         <button class="action-btn" data-section="seguridad">🗺️ Abrir mapa</button>
@@ -460,7 +424,7 @@ function heroAdulto() {
       ${state.medications.length === 0 
         ? '<p style="color:var(--muted);text-align:center;padding:20px;">Cargando medicación...</p>' 
         : state.medications.map(m=>`<div class="med-row ${m.taken?'completed':''}">
-          <div class="med-main"><div class="med-time">${m.hora || m.time}</div><div><div class="med-name">${m.nombre || m.name}</div><div class="med-detail">${m.dosis || m.detail}</div></div></div>
+          <div class="med-main"><div class="med-time">${m.time}</div><div><div class="med-name">${m.name}</div><div class="med-detail">${m.detail}</div></div></div>
           <button class="check-chip ${m.taken?'done':''}" data-med="${m.id}">${m.taken?'✓ Listo':'Registrar'}</button>
         </div>`).join('')}
     </div>
@@ -468,14 +432,10 @@ function heroAdulto() {
 }
 
 async function pedirPermisoNotificaciones() {
-  if (!('Notification' in window)) {
-    console.log('Este navegador no soporta notificaciones');
-    return false;
-  }
+  if (!('Notification' in window)) return false;
   if (Notification.permission === 'granted') return true;
   if (Notification.permission !== 'denied') {
-    const permiso = await Notification.requestPermission();
-    return permiso === 'granted';
+    return (await Notification.requestPermission()) === 'granted';
   }
   return false;
 }
@@ -483,21 +443,28 @@ async function pedirPermisoNotificaciones() {
 function enviarNotificacion(titulo, cuerpo) {
   navigator.serviceWorker.getRegistration().then(reg => {
     if (reg) {
-      reg.showNotification(titulo, {
-        body: cuerpo,
-        icon: './icon-192.png',
-        badge: './icon-192.png',
-        tag: 'cv-' + Date.now()
-      });
+      reg.showNotification(titulo, { body: cuerpo, icon: './icon-192.png', badge: './icon-192.png', tag: 'cv-' + Date.now() });
       showToast('✅ Notificación enviada');
-    } else {
-      showToast('🔔 ' + titulo + ' · ' + cuerpo);
-    }
-  }).catch(() => {
-    showToast('🔔 ' + titulo + ' · ' + cuerpo);
-  });
+    } else { showToast('🔔 ' + titulo + ' · ' + cuerpo); }
+  }).catch(() => { showToast('🔔 ' + titulo + ' · ' + cuerpo); });
 }
-    // ===== UBICACIÓN REAL (puente con Supabase, como Ruta) =====
+
+// ===== AYUDANTES: distancia + geocoding =====
+function calcularDistancia(lat1, lon1, lat2, lon2){
+  const R=6371000, dLa=(lat2-lat1)*Math.PI/180, dLo=(lon2-lon1)*Math.PI/180;
+  const x=Math.sin(dLa/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLo/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+async function obtenerDireccion(lat,lon){
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&accept-language=es`);
+    if(!r.ok) return null;
+    const d=await r.json();
+    return d.display_name ? d.display_name.split(',').slice(0,2).join(', ') : null;
+  }catch(e){ return null; }
+}
+
+// ===== UBICACIÓN REAL (adulto comparte con consentimiento) =====
 function compartirActivado() { return localStorage.getItem('cv_compartir') === 'true'; }
 
 async function subirUbicacionCirculo() {
@@ -507,45 +474,32 @@ async function subirUbicacionCirculo() {
     try {
       await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta', {
         method: 'POST',
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY,
-                   'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ user_id: state.userId, lat: pos.coords.latitude,
-                               lon: pos.coords.longitude, precision: pos.coords.accuracy })
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ user_id: state.userId, lat: pos.coords.latitude, lon: pos.coords.longitude, precision: pos.coords.accuracy })
       });
     } catch (e) { console.log('subir ubic:', e.message); }
   }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
 }
 
-// ===== MOTOR DE RECORDATORIOS: avisa las tomas ya vencidas sin confirmar =====
+// ===== MOTOR: revisar tomas vencidas al abrir =====
 function revisarTomasVencidas() {
-  const ahora = new Date();
-  const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
+  const ahoraMin = new Date().getHours() * 60 + new Date().getMinutes();
   state.medications.forEach(m => {
     if (m.taken) return;
     const [h, min] = (m.time || '00:00').split(':').map(Number);
-    const tomaMin = h * 60 + min;
-    if (tomaMin <= ahoraMin) {
-      enviarNotificacion(
-        '💊 Toma pendiente: ' + (m.name || 'medicación'),
-        'Era para las ' + m.time + '. Tocá la app para confirmar que ya la tomaste.'
-      );
+    if ((h * 60 + min) <= ahoraMin) {
+      enviarNotificacion('💊 Toma pendiente: ' + m.name, 'Era para las ' + m.time + '. Tocá la app para confirmar.');
     }
   });
 }
 
-// ===== CHECK-IN REAL (Supabase) =====
+// ===== CHECK-IN REAL =====
 async function cargarCheckinDeHoy() {
   if (!state.userId) return;
   const hoy = new Date().toISOString().split('T')[0];
   try {
-    const res = await fetch(
-      SUPABASE_URL + '/rest/v1/checkins_diarios?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-    );
-    if (res.ok) {
-      const datos = await res.json();
-      if (datos && datos.length) { state.checkin = true; render(); }
-    }
+    const res = await fetch(SUPABASE_URL + '/rest/v1/checkins_diarios?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+    if (res.ok) { const d = await res.json(); if (d && d.length) { state.checkin = true; render(); } }
   } catch (e) { console.log('checkin read:', e.message); }
 }
 
@@ -560,19 +514,12 @@ async function registrarCheckin() {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type':'application/json', 'Prefer':'return=minimal' },
       body: JSON.stringify({ user_id: state.userId, fecha: hoy, hora: hora, estado: 'bien' })
     });
-    if (res.ok) {
-      state.checkin = true;
-      render();
-      enviarNotificacion('💚 Check-in enviado', 'Tu familia ya sabe que estás bien');
-      showToast('✅ Avisaste que estás bien');
-    } else {
-      const t = await res.text();
-      showToast('⚠️ No se guardó el check-in: ' + t.substring(0,80));
-    }
+    if (res.ok) { state.checkin = true; render(); enviarNotificacion('💚 Check-in enviado', 'Tu familia ya sabe que estás bien'); showToast('✅ Avisaste que estás bien'); }
+    else { const t = await res.text(); showToast('⚠️ No se guardó: ' + t.substring(0,80)); }
   } catch (e) { showToast('❌ ' + e.message); }
 }
 
-// ===== ESTADO DEL ADULTO PARA EL CUIDADOR (Supabase) =====
+// ===== ESTADO DEL ADULTO (cuidador lee todo real) =====
 async function cargarEstadoAdulto() {
   if (!state.adultoId) return;
   const hoy = new Date().toISOString().split('T')[0];
@@ -599,119 +546,53 @@ async function cargarEstadoAdulto() {
     const locs = rL.ok ? await rL.json() : [];
     let lat=null, lon=null, haceMin=null, dir=null;
     if (locs[0]) { lat=locs[0].lat; lon=locs[0].lon; haceMin=Math.floor((Date.now()-new Date(locs[0].creado_en))/60000); dir=await obtenerDireccion(lat,lon); }
+
     state.estadoAdulto = { nombre, total, hechas, checkinHecho, checkinHora, lat, lon, haceMin, dir };
     render();
   } catch (e) { console.log('estadoAdulto:', e.message); }
 }
 
 async function cargarMedicacion() {
-  if (!state.userId) {
-    showToast('⚠️ No hay usuario registrado');
-    return;
-  }
-  
+  if (!state.userId) { showToast('⚠️ No hay usuario registrado'); return; }
   const hoy = new Date().toISOString().split('T')[0];
-  
   try {
-    // 1. Cargar el plan de medicación
-    const resPlan = await fetch(
-      SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc',
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-    );
+    const resPlan = await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
     const plan = await resPlan.json();
-    
-    if (!plan || plan.length === 0) {
-      state.medications = [];
-      render();
-      showToast('⚠️ Sin medicación cargada');
-      return;
-    }
-    
-    // 2. Cargar las tomas de hoy
-    const resTomas = await fetch(
-      SUPABASE_URL + '/rest/v1/tomas_circulo?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-    );
+    if (!plan || plan.length === 0) { state.medications = []; render(); showToast('⚠️ Sin medicación cargada'); return; }
+    const resTomas = await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
     const tomas = await resTomas.json();
-    
-    // 3. Crear mapa de tomas existentes
-    const tomasMap = {};
-    if (tomas) {
-      tomas.forEach(t => { tomasMap[t.toma_id] = t.tomo; });
-    }
-    
-    // 4. Crear las filas faltantes en tomas_circulo
-    const headers = {
-      'apikey': SUPABASE_KEY,
-      'Authorization': 'Bearer ' + SUPABASE_KEY,
-      'Content-Type': 'application/json',
-      'Prefer': 'return=minimal'
-    };
-    
+    const tomasMap = {}; if (tomas) tomas.forEach(t => tomasMap[t.toma_id] = t.tomo);
+    const headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' };
     for (const p of plan) {
       if (!(p.id in tomasMap)) {
-        // No existe, crearla
-        await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            user_id: state.userId,
-            nombre: p.nombre,
-            toma_id: p.id,
-            fecha: hoy,
-            hora: p.hora,
-            tomo: false
-          })
-        });
+        await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo', { method: 'POST', headers, body: JSON.stringify({ user_id: state.userId, nombre: p.nombre, toma_id: p.id, fecha: hoy, hora: p.hora, tomo: false }) });
         tomasMap[p.id] = false;
       }
     }
-    
-    // 5. Armar la lista final
-    state.medications = plan.map(p => ({
-      id: p.id,
-      time: p.hora || '00:00',
-      name: p.nombre,
-      detail: (p.dosis || '') + ' · ' + (p.comprimidos || 1) + ' compr.',
-      taken: tomasMap[p.id] === true
-    }));
-    
+    state.medications = plan.map(p => ({ id: p.id, time: p.hora || '00:00', name: p.nombre, detail: (p.dosis || '') + ' · ' + (p.comprimidos || 1) + ' compr.', taken: tomasMap[p.id] === true }));
     render();
     revisarTomasVencidas();
     programarRecordatorios();
-  } catch (e) {
-    showToast('❌ ' + e.message);
-  }
+  } catch (e) { showToast('❌ ' + e.message); }
 }
 
 function programarRecordatorios() {
   pedirPermisoNotificaciones();
-  
-  const ahora = new Date();
-  const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
-  
+  const ahoraMin = new Date().getHours() * 60 + new Date().getMinutes();
   state.medications.forEach(m => {
     if (m.taken) return;
-    
     const [h, min] = (m.time || '00:00').split(':').map(Number);
-    const tomaMin = h * 60 + min;
-    const difMin = tomaMin - ahoraMin;
-    
+    const difMin = (h * 60 + min) - ahoraMin;
     if (difMin > 0 && difMin <= 60) {
-      setTimeout(() => {
-        enviarNotificacion('💊 Hora de tomar', m.name + ' · ' + m.detail);
-      }, difMin * 60 * 1000);
+      setTimeout(() => enviarNotificacion('💊 Hora de tomar', m.name + ' · ' + m.detail), difMin * 60 * 1000);
     }
   });
-  
-  const checkinMin = 21 * 60;
-  const difCheckin = checkinMin - ahoraMin;
+  const difCheckin = (21 * 60) - ahoraMin;
   if (difCheckin > 0 && difCheckin <= 60) {
-    setTimeout(() => {
-      enviarNotificacion('💚 Check-in nocturno', '¿Cómo estás? Avisale a tu familia que estás bien.');
-    }, difCheckin * 60 * 1000);
+    setTimeout(() => enviarNotificacion('💚 Check-in nocturno', '¿Cómo estás? Avisale a tu familia que estás bien.'), difCheckin * 60 * 1000);
   }
 }
+
     function checkinCard() {
       return `<section class="card checkin-card">
         <div class="mini-status"><span class="dot"></span>${state.checkin?'Check-in enviado hoy':'Check-in pendiente para esta noche'}</div>
@@ -760,7 +641,7 @@ function programarRecordatorios() {
               <span class="legend-item"><i class="legend-swatch yellow"></i> Zona segura</span>
             </div>
             <div class="quick-actions" style="margin-top:15px;grid-template-columns:repeat(2,minmax(0,1fr));">
-              <button class="action-btn soft-blue" data-action="share">📍 Compartir</button>
+              <button class="action-btn soft-blue" data-action="share">📍 ${compartirActivado() ? 'Compartiendo' : 'Compartir'}</button>
               <button class="action-btn soft-mint" data-action="arrived">🏠 Llegué bien</button>
             </div>
           </section>
@@ -810,20 +691,20 @@ function programarRecordatorios() {
           <div class="texto">
             <p class="eyebrow">panel de cuidado</p>
             <strong>Hola, Daniel.</strong>
-            <small>Así está ${nombreAd} ahora · hace 1 min</small>
+            <small>Así está ${nombreAd} ahora · hace ${ea.haceMin ?? '?'} min</small>
           </div>
           <div class="estado">${ckHecho ? '● Todo en orden' : '● Check-in pendiente'}</div>
         </div>
         <div class="grid grid-3" style="margin-bottom:16px">
           <section class="card kpi"><div class="kpi-label">MEDICACIÓN</div><div class="kpi-value">${hechas}/${total}</div><div class="kpi-note">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Todas registradas'}</div></section>
-          <section class="card kpi"><div class="kpi-label">UBICACIÓN</div><div class="kpi-value">Casa</div><div class="kpi-note">Actualizada hace 1 min</div></section>
+          <section class="card kpi"><div class="kpi-label">UBICACIÓN</div><div class="kpi-value">${ea.lat != null ? '📍' : '—'}</div><div class="kpi-note">${ea.lat != null ? (ea.haceMin ?? 0)+' min · '+(ea.dir ? ea.dir.split(',')[0] : 'vista') : 'Sin compartir'}</div></section>
           <section class="card kpi"><div class="kpi-label">CHECK-IN</div><div class="kpi-value">${ckHecho ? '✔' : '—'}</div><div class="kpi-note">${ckHecho ? ('Hecho a las '+ckHora) : 'Pendiente hoy'}</div></section>
         </div>
         <div class="grid grid-2">
           <section class="card">
             <div class="card-header"><div><p class="eyebrow">estado general</p><h2>${nombreAd} está bien</h2><p>La app combina salud y seguridad en un solo resumen.</p></div><div class="icon-bubble mint">✓</div></div>
             <div class="care-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Medicación al día'}</div><div class="row-sub">${hechas} de ${total} confirmadas hoy</div></div></div><button class="check-chip" data-action="care-remind">Recordar</button></div>
-            <div class="care-row"><div class="row-left"><div class="row-icon">📍</div><div><div class="row-title">Última ubicación</div><div class="row-sub">Casa de ${nombreAd} · hace 1 minuto</div></div></div><button class="check-chip done" data-action="ver-mapa-cuidador">Ver mapa</button></div>
+            <div class="care-row"><div class="row-left"><div class="row-icon">📍</div><div><div class="row-title">Última ubicación</div><div class="row-sub">${ea.lat != null ? (ea.dir ? ea.dir : 'coordenadas')+' · hace '+(ea.haceMin ?? 0)+' min' : 'Tu familiar no compartió ubicación'}</div></div></div><button class="check-chip done" data-action="ver-mapa-cuidador">Ver mapa</button></div>
             <div class="care-row"><div class="row-left"><div class="row-icon">💚</div><div><div class="row-title">Check-in de hoy</div><div class="row-sub">${ckHecho ? 'Avisó que está bien a las '+ckHora : 'Todavía no avisó hoy'}</div></div></div><span class="pill">${ckHecho ? 'Hecho' : 'Pendiente'}</span></div>
           </section>
           <section class="card">
@@ -846,7 +727,7 @@ function programarRecordatorios() {
           <button class="action-btn soft-amber" data-action="care-remind">🔔 Recordar toma</button>
           <button class="action-btn" data-action="unlink">⚙ Gestionar vínculo</button>
         </div>
-        <p class="footer-note">Prototipo · medicación y check-in ya son reales desde Supabase.</p>
+        <p class="footer-note">Prototipo · medicación, check-in y ubicación son reales desde Supabase.</p>
       </main>`;
     }
 
@@ -858,101 +739,80 @@ function programarRecordatorios() {
       iniciarSlide();
     }
 
-    // ===== MAPA CON GPS REAL (como Ruta) =====
     function initMapa() {
       if (state.mapa) { state.mapa.remove(); state.mapa = null; }
       const cont = document.getElementById('mapaReal');
       if (!cont) return;
-
       state.mapa = L.map('mapaReal').setView([-34.6037, -58.3816], 16);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap',
-        maxZoom: 19
-      }).addTo(state.mapa);
-
-      // Marcadores personalizados
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(state.mapa);
       const iconoCasa = L.divIcon({ html: '🏡', className: 'custom-icon', iconSize: [30, 30] });
       const iconoPersona = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
       const iconoFarmacia = L.divIcon({ html: '💊', className: 'custom-icon', iconSize: [30, 30] });
-
       L.marker([-34.6037, -58.3816], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 Casa');
       L.marker([-34.6017, -58.3756], { icon: iconoFarmacia }).addTo(state.mapa).bindPopup('💊 Farmacia');
-
-      // Zona segura
-      state.zonaSegura = L.circle([-34.6037, -58.3816], {
-        radius: 200,
-        color: '#0b6b5b',
-        fillColor: '#b8dd66',
-        fillOpacity: 0.2,
-        weight: 2,
-        dashArray: '5, 5'
-      }).addTo(state.mapa);
-
-      // GPS real
+      state.zonaSegura = L.circle([-34.6037, -58.3816], { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
       if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition((pos) => {
-          state.currentLat = pos.coords.latitude;
-          state.currentLon = pos.coords.longitude;
+          state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
           state.mapa.setView([state.currentLat, state.currentLon], 16);
           state.userMarker = L.marker([state.currentLat, state.currentLon], { icon: iconoPersona }).addTo(state.mapa).bindPopup('📍 Estás aquí').openPopup();
           state.zonaSegura.setLatLng([state.currentLat, state.currentLon]);
-        }, (err) => {
-          showToast('No se pudo obtener tu ubicación');
-        });
-
+        }, () => { showToast('No se pudo obtener tu ubicación'); });
         state.watchId = navigator.geolocation.watchPosition((pos) => {
-          state.currentLat = pos.coords.latitude;
-          state.currentLon = pos.coords.longitude;
-          if (state.userMarker) {
-            state.userMarker.setLatLng([state.currentLat, state.currentLon]);
-          }
+          state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
+          if (state.userMarker) state.userMarker.setLatLng([state.currentLat, state.currentLon]);
         });
       }
-
       setTimeout(() => state.mapa.invalidateSize(), 200);
     }
 
+    function pinCuidador() {
+      let pin = localStorage.getItem('cv_pin_cuidador');
+      if (!pin) {
+        const n = prompt('🔒 Creá un PIN de 4 dígitos para ver la ubicación de tu familiar:');
+        if (n && n.length===4 && !isNaN(n)) { localStorage.setItem('cv_pin_cuidador', n); return true; }
+        alert('❌ PIN inválido (4 números).'); return false;
+      }
+      const t = prompt('🔒 Ingresá tu PIN:');
+      if (t === pin) return true;
+      alert('❌ PIN incorrecto.'); return false;
+    }
+
     function initMapaCuidadorChico() {
-      const cont = document.getElementById('mapaCuidadorChico');
-      if (!cont) return;
-      const mapa = L.map('mapaCuidadorChico', { zoomControl: false }).setView([-34.6037, -58.3816], 15);
+      const cont = document.getElementById('mapaCuidadorChico'); if (!cont) return;
+      const ea = state.estadoAdulto || {};
+      const centro = (ea.lat != null) ? [ea.lat, ea.lon] : [-34.6037, -58.3816];
+      const mapa = L.map('mapaCuidadorChico', { zoomControl: false }).setView(centro, 15);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(mapa);
-      const iconoPersona = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-      L.marker([-34.6037, -58.3816], { icon: iconoPersona }).addTo(mapa).bindPopup('📍 Amelia').openPopup();
-      L.circle([-34.6037, -58.3816], { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, dashArray: '5, 5' }).addTo(mapa);
+      const ic = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
+      L.marker(centro, { icon: ic }).addTo(mapa).bindPopup('📍 ' + (ea.nombre || 'Familiar')).openPopup();
+      L.circle(centro, { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, dashArray: '5, 5' }).addTo(mapa);
       setTimeout(() => mapa.invalidateSize(), 200);
     }
 
     function abrirMapaCuidador() {
-      modalRoot.innerHTML = `
-        <div class="modal modal-mapa">
-          <div class="modal-mapa-header">
-            <h3>📍 Ubicación de Amelia</h3>
-            <button class="modal-mapa-close" data-close-modal>✕</button>
-          </div>
-          <div class="modal-mapa-body"><div id="mapaCuidadorModal"></div></div>
-          <div class="modal-mapa-footer">
-            <button class="action-btn soft-blue" data-action="centrar-amelia">⌖ Centrar en Amelia</button>
-            <button class="action-btn soft-mint" data-action="compartir-whatsapp">📱 Compartir por WhatsApp</button>
-          </div>
-        </div>`;
-
-      modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => {
-        if (state.mapaCuidador) { state.mapaCuidador.remove(); state.mapaCuidador = null; }
-        modalRoot.innerHTML = '';
-      });
-
-      setTimeout(() => {
-        const iconoPersona = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-        state.mapaCuidador = L.map('mapaCuidadorModal').setView([-34.6037, -58.3816], 16);
+      if (!pinCuidador()) return;
+      const ea = state.estadoAdulto || {};
+      if (ea.lat == null) { showToast('⚠️ Tu familiar aún no compartió ubicación'); return; }
+      modalRoot.innerHTML = `<div class="modal modal-mapa">
+        <div class="modal-mapa-header"><h3>📍 ${ea.nombre || 'Familiar'} · hace ${ea.haceMin ?? '?'} min</h3><button class="modal-mapa-close" data-close-modal>✕</button></div>
+        <div class="modal-mapa-body"><div id="mapaCuidadorModal"></div></div>
+        <div class="modal-mapa-footer"><button class="action-btn soft-mint" data-action="compartir-whatsapp">📱 Compartir por WhatsApp</button></div>
+      </div>`;
+      modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => { if (state.mapaCuidador){state.mapaCuidador.remove();state.mapaCuidador=null;} modalRoot.innerHTML=''; });
+      setTimeout(async () => {
+        const r = await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta?select=lat,lon,creado_en&user_id=eq.' + state.adultoId + '&order=creado_en.desc&limit=20', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+        const pts = r.ok ? (await r.json()).reverse() : [];
+        const coords = pts.length ? pts.map(p=>[p.lat,p.lon]) : [[ea.lat,ea.lon]];
+        state.mapaCuidador = L.map('mapaCuidadorModal').setView(coords[coords.length-1], 16);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(state.mapaCuidador);
-        L.marker([-34.6037, -58.3816], { icon: iconoPersona }).addTo(state.mapaCuidador).bindPopup('📍 Amelia').openPopup();
-        L.circle([-34.6037, -58.3816], { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, dashArray: '5, 5' }).addTo(state.mapaCuidador);
+        if (coords.length > 1) L.polyline(coords, { color:'#2563eb', weight:4, opacity:.7 }).addTo(state.mapaCuidador);
+        const icR = L.divIcon({ html: "<div style='background:#d32f2f;width:18px;height:18px;border-radius:50%;border:3px solid #fff;'></div>", iconSize:[18,18], iconAnchor:[9,9] });
+        L.marker(coords[coords.length-1], { icon: icR }).addTo(state.mapaCuidador).bindPopup('🔴 ' + (ea.dir || 'Última ubicación')).openPopup();
         setTimeout(() => state.mapaCuidador.invalidateSize(), 200);
       }, 100);
     }
 
-    // ===== VOZ =====
     function iniciarVoz() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) { showToast('🎙️ Tu navegador no soporta voz'); return; }
@@ -961,56 +821,32 @@ function programarRecordatorios() {
       const btn = document.getElementById('vozBtn');
       const input = document.getElementById('vozInput');
       if (!btn || !input) return;
-      btn.classList.add('escuchando');
-      btn.textContent = '🔴';
-      reconocimiento.start();
+      btn.classList.add('escuchando'); btn.textContent = '🔴'; reconocimiento.start();
       showToast('🎙️ Escuchando... decí un lugar');
-      reconocimiento.onresult = (e) => {
-        const texto = e.results[0][0].transcript;
-        input.value = texto;
-        btn.classList.remove('escuchando');
-        btn.textContent = '🎙️';
-        buscarLugar(texto);
-      };
+      reconocimiento.onresult = (e) => { input.value = e.results[0][0].transcript; btn.classList.remove('escuchando'); btn.textContent = '🎙️'; buscarLugar(input.value); };
       reconocimiento.onerror = () => { btn.classList.remove('escuchando'); btn.textContent = '🎙️'; showToast('No te entendí, probá de nuevo'); };
       reconocimiento.onend = () => { btn.classList.remove('escuchando'); btn.textContent = '🎙️'; };
     }
 
     function buscarLugar(texto) {
-  if (!state.mapa) return;
-  
-  fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(texto)}&limit=1&countrycodes=ar`)
-    .then(r => r.json())
-    .then(data => {
-      if (data.length > 0) {
-        const lat = parseFloat(data[0].lat);
-        const lon = parseFloat(data[0].lon);
-        state.mapa.setView([lat, lon], 16);
-        const icono = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-        L.marker([lat, lon], { icon: icono }).addTo(state.mapa).bindPopup(`📍 ${data[0].display_name}`).openPopup();
-        showToast(`📍 ${data[0].display_name.split(',')[0]}`);
-      } else {
-        showToast(`No encontré "${texto}"`);
-      }
-    })
-    .catch(() => showToast('Error de conexión'));
-}
+      if (!state.mapa) return;
+      fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(texto)}&limit=1&countrycodes=ar`)
+        .then(r => r.json()).then(data => {
+          if (data.length > 0) {
+            const lat = parseFloat(data[0].lat), lon = parseFloat(data[0].lon);
+            state.mapa.setView([lat, lon], 16);
+            const icono = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
+            L.marker([lat, lon], { icon: icono }).addTo(state.mapa).bindPopup(`📍 ${data[0].display_name}`).openPopup();
+            showToast(`📍 ${data[0].display_name.split(',')[0]}`);
+          } else { showToast(`No encontré "${texto}"`); }
+        }).catch(() => showToast('Error de conexión'));
+    }
 
-    const consejos = [
-      "💡 Mantené presionado el botón de emergencia por 3 segundos.",
-      "💧 Un vasito de agua cada tanto mantiene la cabeza fresca.",
-      "🚶 Caminar 20 minutos al día mejora tu salud y tu ánimo.",
-      "📱 Visitá nuestras apps: circulovital.com.ar",
-      "🤗 Un abrazo a tiempo vale más que mil palabras."
-    ];
+    const consejos = ["💡 Mantené presionado el botón de emergencia por 3 segundos.","💧 Un vasito de agua cada tanto mantiene la cabeza fresca.","🚶 Caminar 20 minutos al día mejora tu salud y tu ánimo.","📱 Visitá nuestras apps: circulovital.com.ar","🤗 Un abrazo a tiempo vale más que mil palabras."];
     let idxConsejo = 0;
     function iniciarSlide() {
-      const slide = document.getElementById('slideConsejos');
-      if (!slide) return;
-      setInterval(() => {
-        idxConsejo = (idxConsejo + 1) % consejos.length;
-        slide.textContent = consejos[idxConsejo];
-      }, 12000);
+      const slide = document.getElementById('slideConsejos'); if (!slide) return;
+      setInterval(() => { idxConsejo = (idxConsejo + 1) % consejos.length; slide.textContent = consejos[idxConsejo]; }, 12000);
     }
 
     function openInfo(title, body) {
@@ -1029,136 +865,63 @@ function programarRecordatorios() {
         <h2 style="text-align:center">Ajustes</h2>
         <p style="text-align:center">Configurá tu experiencia</p>
         <div style="display:grid;gap:10px;margin-top:16px">
-        <button class="action-btn" data-accion-ajuste="medicacion" style="justify-content:flex-start;text-align:left">
-  <span style="font-size:20px">💊</span>
-  <div><div style="font-weight:700">Mi medicación</div><div style="font-size:11px;color:var(--muted);font-weight:400">Cargá y editá tus pastillas</div></div>
-</button>
-          <button class="action-btn" data-accion-ajuste="reloj" style="justify-content:flex-start;text-align:left">
-            <span style="font-size:20px">⏰</span>
-            <div><div style="font-weight:700">Modo reloj</div><div style="font-size:11px;color:var(--muted);font-weight:400">Pantalla grande para la noche</div></div>
-          </button>
-       <button class="action-btn" data-accion-ajuste="vinculo" style="justify-content:flex-start;text-align:left">
-  <span style="font-size:20px">👥</span>
-  <div>
-    <div style="font-weight:700">Gestionar vínculo</div>
-    <div style="font-size:11px;color:var(--muted);font-weight:400">
-      ${state.rol === 'adulto' ? 'Código: ' + (state.codigoVinculacion || '...') : 'Conectarse con el adulto'}
-    </div>
-  </div>
-</button>
-          <button class="action-btn" data-accion-ajuste="ficha" style="justify-content:flex-start;text-align:left">
-            <span style="font-size:20px">📋</span>
-            <div><div style="font-weight:700">Editar ficha médica</div><div style="font-size:11px;color:var(--muted);font-weight:400">Datos importantes de salud</div></div>
-          </button>
-          <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left">
-            <span style="font-size:20px">🔔</span>
-            <div><div style="font-weight:700">Activar notificaciones</div><div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div></div>
-          </button>
+          <button class="action-btn" data-accion-ajuste="medicacion" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">💊</span><div><div style="font-weight:700">Mi medicación</div><div style="font-size:11px;color:var(--muted);font-weight:400">Cargá y editá tus pastillas</div></div></button>
+          <button class="action-btn" data-accion-ajuste="reloj" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">⏰</span><div><div style="font-weight:700">Modo reloj</div><div style="font-size:11px;color:var(--muted);font-weight:400">Pantalla grande para la noche</div></div></button>
+          <button class="action-btn" data-accion-ajuste="vinculo" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">👥</span><div><div style="font-weight:700">Gestionar vínculo</div><div style="font-size:11px;color:var(--muted);font-weight:400">${state.rol === 'adulto' ? 'Código: ' + (state.codigoVinculacion || '...') : 'Conectarse con el adulto'}</div></div></button>
+          <button class="action-btn" data-accion-ajuste="ficha" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">📋</span><div><div style="font-weight:700">Editar ficha médica</div><div style="font-size:11px;color:var(--muted);font-weight:400">Datos importantes de salud</div></div></button>
+          <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">🔔</span><div><div style="font-weight:700">Activar notificaciones</div><div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div></div></button>
         </div>
         <div class="modal-actions"><button class="action-btn" data-close-modal style="margin-top:16px">Cerrar</button></div>
       </div></div>`;
-
       modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
       modalRoot.querySelectorAll('[data-accion-ajuste]').forEach(b => b.addEventListener('click', () => {
         const accion = b.dataset.accionAjuste;
         if (accion === 'reloj') openInfo('Modo reloj', 'En la versión final, esta opción mostrará un reloj grande con la hora y la fecha, ideal para consultar de noche sin forzar la vista.');
         if (accion === 'medicacion') { modalRoot.innerHTML = ''; openMiMedicacion(); }
-        if (accion === 'notificaciones') {
-          pedirPermisoNotificaciones().then(ok => {
-            if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.'); showToast('✅ Notificaciones activadas'); }
-            else { showToast('⚠️ No se pudieron activar'); }
-          });
-        }
-        if (accion === 'vinculo') {
-          if (state.rol === 'adulto') { obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo)); }
-          else { openVinculacion(); }
-        }
+        if (accion === 'notificaciones') { pedirPermisoNotificaciones().then(ok => { if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ No se pudieron activar'); } }); }
+        if (accion === 'vinculo') { if (state.rol === 'adulto') { obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo)); } else { openVinculacion(); } }
         if (accion === 'ficha') { modalRoot.innerHTML = ''; openMedical(); }
       }));
     }
 
 async function obtenerCodigoAdulto() {
-  // Si ya lo tengo en memoria, listo
   if (state.codigoVinculacion) return state.codigoVinculacion;
-
-  // Si no, lo busco en la base por mi device_id
-  const res = await fetch(
-    SUPABASE_URL + '/rest/v1/usuarios_circulo?select=codigo_vinculacion&device_id=eq.' + encodeURIComponent(deviceId) + '&limit=1',
-    { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-  );
+  const res = await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?select=codigo_vinculacion&device_id=eq.' + encodeURIComponent(deviceId) + '&limit=1', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
   const datos = await res.json();
   const codigo = (datos && datos[0] && datos[0].codigo_vinculacion) || generarCodigo();
-
-  // Lo guardo en la base (por si este usuario se creó antes de implementar códigos)
   if (state.userId) {
-    await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?id=eq.' + state.userId, {
-      method: 'PATCH',
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_KEY,
-        'Content-Type': 'application/json',
-        'Prefer': 'return=minimal'
-      },
-      body: JSON.stringify({ codigo_vinculacion: codigo })
-    });
+    await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?id=eq.' + state.userId, { method: 'PATCH', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ codigo_vinculacion: codigo }) });
   }
-
-  // Lo guardo en el celu
   localStorage.setItem('cv_codigo_vinculacion', codigo);
   state.codigoVinculacion = codigo;
   return codigo;
 }
+
 async function cargarPlan() {
   if (!state.userId) return [];
-  const res = await fetch(
-    SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc',
-    { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-  );
+  const res = await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
   return await res.json();
 }
 
 async function agregarMedicacion(nombre, dosis, hora, comprimidos) {
-  const res = await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion', {
-    method: 'POST',
-    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
-    body: JSON.stringify({ user_id: state.userId, nombre: nombre, dosis: dosis, hora: hora, comprimidos: parseInt(comprimidos) || 1, activo: true })
-  });
+  const res = await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion', { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify({ user_id: state.userId, nombre: nombre, dosis: dosis, hora: hora, comprimidos: parseInt(comprimidos) || 1, activo: true }) });
   const nuevo = await res.json();
   if (nuevo && nuevo[0]) {
     const hoy = new Date().toISOString().split('T')[0];
-    await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo', {
-      method: 'POST',
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ user_id: state.userId, nombre: nombre, toma_id: nuevo[0].id, fecha: hoy, hora: hora, tomo: false })
-    });
+    await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo', { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ user_id: state.userId, nombre: nombre, toma_id: nuevo[0].id, fecha: hoy, hora: hora, tomo: false }) });
   }
   return nuevo[0];
 }
 
 async function eliminarMedicacion(planId) {
-  await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion?id=eq.' + planId, {
-    method: 'PATCH',
-    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-    body: JSON.stringify({ activo: false })
-  });
+  await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion?id=eq.' + planId, { method: 'PATCH', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ activo: false }) });
   const hoy = new Date().toISOString().split('T')[0];
-  await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?toma_id=eq.' + planId + '&user_id=eq.' + state.userId + '&fecha=eq.' + hoy, {
-    method: 'DELETE',
-    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal' }
-  });
+  await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?toma_id=eq.' + planId + '&user_id=eq.' + state.userId + '&fecha=eq.' + hoy, { method: 'DELETE', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=minimal' } });
 }
 
 async function openMiMedicacion() {
   const plan = await cargarPlan();
-  const lista = plan.length === 0
-    ? '<p style="color:var(--muted);text-align:center;padding:10px">Todavía no cargaste medicación.</p>'
-    : plan.map(m => `<div class="med-row" style="margin-bottom:8px">
-        <div class="med-main"><div class="med-time">${m.hora || '--:--'}</div>
-          <div><div class="med-name">${m.nombre}</div>
-          <div class="med-detail">${m.dosis || ''} · ${m.comprimidos || 1} compr.</div></div></div>
-        <button class="check-chip" style="background:var(--red-soft);color:var(--red)" data-del-med="${m.id}" data-nom="${m.nombre}">🗑</button>
-      </div>`).join('');
-
+  const lista = plan.length === 0 ? '<p style="color:var(--muted);text-align:center;padding:10px">Todavía no cargaste medicación.</p>' : plan.map(m => `<div class="med-row" style="margin-bottom:8px"><div class="med-main"><div class="med-time">${m.hora || '--:--'}</div><div><div class="med-name">${m.nombre}</div><div class="med-detail">${m.dosis || ''} · ${m.comprimidos || 1} compr.</div></div></div><button class="check-chip" style="background:var(--red-soft);color:var(--red)" data-del-med="${m.id}" data-nom="${m.nombre}">🗑</button></div>`).join('');
   modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="text-align:left">
     <div class="modal-icon" style="background:var(--mint)">💊</div>
     <h2 style="text-align:center">Mi medicación</h2>
@@ -1166,45 +929,22 @@ async function openMiMedicacion() {
     <div style="border-top:1px solid var(--line);padding-top:14px">
       <p class="eyebrow">agregar una toma</p>
       <input id="mNombre" class="input" placeholder="Nombre (ej: Enalapril)" style="margin-bottom:8px" />
-      <div style="display:flex;gap:8px;margin-bottom:8px">
-        <input id="mDosis" class="input" placeholder="Dosis (ej: 10mg)" />
-        <input id="mHora" type="time" class="input" style="flex:0 0 130px" />
-      </div>
-      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">
-        <label style="font-size:13px;font-weight:700">Comprimidos</label>
-        <input id="mComp" type="number" min="1" value="1" class="input" style="flex:0 0 90px;text-align:center" />
-      </div>
+      <div style="display:flex;gap:8px;margin-bottom:8px"><input id="mDosis" class="input" placeholder="Dosis (ej: 10mg)" /><input id="mHora" type="time" class="input" style="flex:0 0 130px" /></div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><label style="font-size:13px;font-weight:700">Comprimidos</label><input id="mComp" type="number" min="1" value="1" class="input" style="flex:0 0 90px;text-align:center" /></div>
       <button class="action-btn primary" id="btnAgregarMed" style="width:100%">➕ Agregar a mi lista</button>
     </div>
     <div class="modal-actions"><button class="action-btn" data-close-modal style="margin-top:8px">Cerrar</button></div>
   </div></div>`;
-
-  modalRoot.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', e => {
-  if (e.target === b) modalRoot.innerHTML = '';
-}));
-
-  modalRoot.querySelectorAll('[data-del-med]').forEach(b => b.addEventListener('click', () => {
-    eliminarMedicacion(b.dataset.delMed).then(() => {
-      showToast('🗑 ' + b.dataset.nom + ' eliminada');
-      openMiMedicacion();
-      cargarMedicacion(); 
-    });
-  }));
-
+  modalRoot.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', e => { if (e.target === b) modalRoot.innerHTML = ''; }));
+  modalRoot.querySelectorAll('[data-del-med]').forEach(b => b.addEventListener('click', () => { eliminarMedicacion(b.dataset.delMed).then(() => { showToast('🗑 ' + b.dataset.nom + ' eliminada'); openMiMedicacion(); cargarMedicacion(); }); }));
   document.getElementById('btnAgregarMed').addEventListener('click', () => {
-    const nombre = document.getElementById('mNombre').value.trim();
-    const dosis = document.getElementById('mDosis').value.trim();
-    const hora = document.getElementById('mHora').value;
-    const comp = document.getElementById('mComp').value;
+    const nombre = document.getElementById('mNombre').value.trim(), dosis = document.getElementById('mDosis').value.trim(), hora = document.getElementById('mHora').value, comp = document.getElementById('mComp').value;
     if (!nombre) { showToast('⚠️ Poné al menos el nombre'); return; }
     if (!hora) { showToast('⚠️ Elegí el horario'); return; }
-    agregarMedicacion(nombre, dosis, hora, comp).then(() => {
-      showToast('✅ ' + nombre + ' agregada');
-      openMiMedicacion();
-      cargarMedicacion();
-    });
+    agregarMedicacion(nombre, dosis, hora, comp).then(() => { showToast('✅ ' + nombre + ' agregada'); openMiMedicacion(); cargarMedicacion(); });
   });
 }
+
 function openCodigoVinculacion(codigo) {
   modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal">
     <div class="modal-icon" style="background:var(--mint)">🔑</div>
@@ -1233,78 +973,129 @@ function openVinculacion() {
     const codigo = document.getElementById('codigoInput').value.trim();
     if (codigo.length !== 6) { showToast('⚠️ El código tiene 6 números'); return; }
     vincularPorCodigo(codigo).then(adulto => {
-      if (adulto) {
-        modalRoot.innerHTML = '';
-        showToast('✅ Conectado con ' + (adulto.nombre || 'tu familiar'));
-        state.adultoId = adulto.id;
-        cargarEstadoAdulto();
-        render();
-      } else {
-        showToast('❌ Código no encontrado');
-      }
+      if (adulto) { modalRoot.innerHTML = ''; showToast('✅ Conectado con ' + (adulto.nombre || 'tu familiar')); state.adultoId = adulto.id; cargarEstadoAdulto(); iniciarRadarSOS(); render(); }
+      else { showToast('❌ Código no encontrado'); }
     });
   });
-  modalRoot.querySelector('[data-saltar]').addEventListener('click', () => {
-    modalRoot.innerHTML = '';
-    showToast('Podés vincular después desde Ajustes');
-  });
+  modalRoot.querySelector('[data-saltar]').addEventListener('click', () => { modalRoot.innerHTML = ''; showToast('Podés vincular después desde Ajustes'); });
 }
-    function openSOS() {
-      let c = 3;
-      modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal"><div class="modal-icon">🆘</div><p class="eyebrow" style="color:var(--red)">simulación de emergencia</p><h2>¿Pedís ayuda?</h2><p>La app está preparando el aviso a tu contacto.</p><div class="countdown" id="sos-count">${c}</div><div class="modal-actions"><button class="action-btn" data-cancel-sos>Cancelar, estoy bien</button><button class="action-btn primary" data-confirm-sos>Activar ahora</button></div></div></div>`;
-      const el = document.querySelector('#sos-count');
-      state.sosTimer = setInterval(() => { c -= 1; if (el) el.textContent = c; if (c <= 0) { clearInterval(state.sosTimer); confirmSOS(); } }, 1000);
-      document.querySelector('[data-cancel-sos]').addEventListener('click', () => { clearInterval(state.sosTimer); modalRoot.innerHTML = ''; showToast('✅ SOS cancelado.'); });
-      document.querySelector('[data-confirm-sos]').addEventListener('click', () => { clearInterval(state.sosTimer); confirmSOS(); });
-    }
 
-    function confirmSOS() {
-      modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal"><div class="modal-icon" style="background:#ffe0df">🚨</div><p class="eyebrow" style="color:var(--red)">aviso simulado</p><h2>Alerta preparada</h2><p>En la app real, ahora se enviarían los avisos.</p><div class="modal-actions"><button class="action-btn primary" data-close-sos>Volver a Círculo Vital</button></div></div></div>`;
-      document.querySelector('[data-close-sos]').addEventListener('click', () => { modalRoot.innerHTML = ''; showToast('🛡️ Emergencia simulada finalizada'); });
-    }
+// ===== SOS REAL =====
+let sosActivo = false, sirenaLoop = null, audioCtx = null;
+function desbloquearAudio() { try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} }
+['touchstart', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, desbloquearAudio, { passive: true }));
+
+function unCicloSirena() {
+  if (!audioCtx) return;
+  let t = audioCtx.currentTime;
+  for (let i = 0; i < 4; i++) {
+    const freq = (i % 2 === 0) ? 1046 : 784;
+    [0, 4].forEach(det => {
+      const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      osc.type = 'square'; osc.frequency.value = freq + det;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.0, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      osc.connect(g); g.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.3);
+    });
+    t += 0.3;
+  }
+}
+
+function sonarAlarma() {
+  try { desbloquearAudio(); if (!audioCtx) return; unCicloSirena(); clearInterval(sirenaLoop); sirenaLoop = setInterval(() => { const c = document.getElementById('cartelSOS'); if (c && c.style.display !== 'none') unCicloSirena(); else clearInterval(sirenaLoop); }, 1500); } catch (e) { console.error('audio:', e); }
+}
+
+function vibrarAlarma() {
+  try { if (!navigator.vibrate) return; navigator.vibrate([700, 250, 700, 250, 700]); clearInterval(window.__vibLoop); window.__vibLoop = setInterval(() => { const c = document.getElementById('cartelSOS'); if (c && c.style.display !== 'none') navigator.vibrate([700, 250, 700]); else clearInterval(window.__vibLoop); }, 3000); } catch (e) {}
+}
+
+function detenerAlarma() { clearInterval(sirenaLoop); clearInterval(window.__vibLoop); try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} }
+
+function mostrarCartelSOS(lat, lon) {
+  let d = document.getElementById('cartelSOS');
+  if (!d) {
+    d = document.createElement('div'); d.id = 'cartelSOS';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(200,0,0,0.96);color:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;';
+    document.body.appendChild(d);
+  }
+  const mapaLink = (lat != null) ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)';
+  d.innerHTML = '<div class="sirena" style="font-size:64px">🚨</div><div style="font-size:26px;font-weight:bold;margin:12px 0">¡EMERGENCIA ACTIVADA!</div><div style="font-size:16px;margin:10px 0">Avisamos a tu contacto con tu ubicación</div><a href="' + mapaLink + '" target="_blank" style="background:#fff;color:#c00;text-decoration:none;font-size:18px;padding:14px 28px;border-radius:12px;margin:10px 0;display:inline-block;">📍 Ver en Google Maps</a><button onclick="document.getElementById(\'cartelSOS\').style.display=\'none\';detenerAlarma();" style="background:#333;color:#fff;border:none;font-size:18px;padding:12px 22px;border-radius:10px;cursor:pointer;margin-top:10px;">✖ Cerrar alerta</button>';
+  d.style.display = 'flex';
+}
+
+function mostrarCartelSOSCuidador(lat, lon) {
+  let d = document.getElementById('cartelSOS');
+  if (!d) {
+    d = document.createElement('div'); d.id = 'cartelSOS';
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(200,0,0,0.96);color:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;';
+    document.body.appendChild(d);
+  }
+  const mapaLink = (lat != null) ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)';
+  d.innerHTML = '<div class="sirena" style="font-size:64px">🚨</div><div style="font-size:26px;font-weight:bold;margin:12px 0">¡EMERGENCIA DE TU FAMILIAR!</div><div style="font-size:16px;margin:10px 0">Activó el botón SOS</div><a href="' + mapaLink + '" target="_blank" style="background:#fff;color:#c00;text-decoration:none;font-size:18px;padding:14px 28px;border-radius:12px;margin:10px 0;display:inline-block;">📍 Ver ubicación en el mapa</a><button onclick="document.getElementById(\'cartelSOS\').style.display=\'none\';detenerAlarma();" style="background:#333;color:#fff;border:none;font-size:18px;padding:12px 22px;border-radius:10px;cursor:pointer;margin-top:10px;">✖ Cerrar alerta</button>';
+  d.style.display = 'flex';
+}
+
+async function activarSOSReal() {
+  sosActivo = true;
+  let lat = state.currentLat || null, lon = state.currentLon || null;
+  try {
+    await fetch(SUPABASE_URL + '/rest/v1/sos_ruta', { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ user_id: state.userId, lat: lat, lon: lon, estado: 'activado' }) });
+  } catch (e) { console.error('SOS insert:', e); }
+  try {
+    await fetch('https://formsubmit.co/ajax/puertocolibri@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ _subject: '🚨 SOS Círculo Vital - ' + new Date().toLocaleString(), mensaje: 'Se activó el botón de emergencia.', ubicacion: lat != null ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)' }) });
+  } catch (e) { console.error('SOS email:', e); }
+  mostrarCartelSOS(lat, lon);
+  sonarAlarma();
+  vibrarAlarma();
+  showToast('🚨 SOS activado. Avisamos a tu contacto.');
+}
+
+function openSOS() {
+  let c = 3;
+  modalRoot.innerHTML = `<div class="modal-backdrop"><div class="modal"><div class="modal-icon">🆘</div><p class="eyebrow" style="color:var(--red)">emergencia real</p><h2>¿Pedís ayuda?</h2><p>Al confirmar, avisaremos a tu contacto con tu ubicación y sonará la alarma.</p><div class="countdown" id="sos-count">${c}</div><div class="modal-actions"><button class="action-btn" data-cancel-sos>Cancelar, estoy bien</button><button class="action-btn primary" data-confirm-sos>Activar ahora</button></div></div></div>`;
+  const el = document.querySelector('#sos-count');
+  state.sosTimer = setInterval(() => { c -= 1; if (el) el.textContent = c; if (c <= 0) { clearInterval(state.sosTimer); activarSOSReal(); } }, 1000);
+  document.querySelector('[data-cancel-sos]').addEventListener('click', () => { clearInterval(state.sosTimer); modalRoot.innerHTML = ''; showToast('✅ SOS cancelado.'); });
+  document.querySelector('[data-confirm-sos]').addEventListener('click', () => { clearInterval(state.sosTimer); modalRoot.innerHTML = ''; activarSOSReal(); });
+}
+
+// ===== RADAR SOS (cuidador escucha emergencias) =====
+let ultimoSosVisto = null, radarIniciado = false;
+
+function iniciarRadarSOS() {
+  if (state.rol !== 'cuidador' || !state.adultoId) return;
+  fetch(SUPABASE_URL + '/rest/v1/sos_ruta?select=id&user_id=eq.' + state.adultoId + '&order=id.desc&limit=1', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }).then(r => r.json()).then(data => { if (data && data[0]) ultimoSosVisto = data[0].id; radarIniciado = true; });
+  setInterval(async () => {
+    if (!radarIniciado) return;
+    try {
+      const r = await fetch(SUPABASE_URL + '/rest/v1/sos_ruta?select=id,user_id,lat,lon,creado_en&user_id=eq.' + state.adultoId + '&order=id.desc&limit=1', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+      const data = await r.json();
+      if (!data || !data[0] || data[0].id <= ultimoSosVisto) return;
+      ultimoSosVisto = data[0].id;
+      mostrarCartelSOSCuidador(data[0].lat, data[0].lon);
+      sonarAlarma();
+      vibrarAlarma();
+    } catch (e) { console.log('radar:', e.message); }
+  }, 6000);
+}
 
  function bindEvents() {
   document.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => setSection(b.dataset.section)));
   document.querySelectorAll('[data-med]').forEach(b => b.addEventListener('click', async () => {
     const m = state.medications.find(x => x.id === b.dataset.med); if (!m) return;
-    const nuevoEstado = !m.taken;
-    m.taken = nuevoEstado;
-    render();
+    const nuevoEstado = !m.taken; m.taken = nuevoEstado; render();
     try {
-      const res = await fetch(
-        SUPABASE_URL + '/rest/v1/tomas_circulo?toma_id=eq.' + encodeURIComponent(m.id) + '&user_id=eq.' + state.userId + '&fecha=eq.' + new Date().toISOString().split('T')[0],
-        {
-          method: 'PATCH',
-          headers: {
-            'apikey': SUPABASE_KEY,
-            'Authorization': 'Bearer ' + SUPABASE_KEY,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal'
-          },
-          body: JSON.stringify({ tomo: nuevoEstado })
-        }
-      );
-      if (res.ok) {
-        showToast(nuevoEstado ? '✅ ' + m.name + ' registrada en la nube' : '↩️ ' + m.name + ' desmarcada');
-      } else {
-        const errText = await res.text();
-         showToast('⚠️ Error ' + res.status + ': ' + errText.substring(0, 80));
-      }
-    } catch (e) {
-      showToast('❌ ' + e.message);
-    }
+      const res = await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?toma_id=eq.' + encodeURIComponent(m.id) + '&user_id=eq.' + state.userId + '&fecha=eq.' + new Date().toISOString().split('T')[0], { method: 'PATCH', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ tomo: nuevoEstado }) });
+      if (res.ok) showToast(nuevoEstado ? '✅ ' + m.name + ' registrada en la nube' : '↩️ ' + m.name + ' desmarcada');
+      else { const errText = await res.text(); showToast('⚠️ Error ' + res.status + ': ' + errText.substring(0, 80)); }
+    } catch (e) { showToast('❌ ' + e.message); }
   }));
-  document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => {
-    state.zones[b.dataset.zone] = !state.zones[b.dataset.zone]; showToast(state.zones[b.dataset.zone] ? '🏡 Zona activada' : 'Zona pausada'); render();
-  }));
+  document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => { state.zones[b.dataset.zone] = !state.zones[b.dataset.zone]; showToast(state.zones[b.dataset.zone] ? '🏡 Zona activada' : 'Zona pausada'); render(); }));
   document.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => action(b.dataset.action)));
-
   const vozBtn = document.getElementById('vozBtn');
   const vozInput = document.getElementById('vozInput');
   if (vozBtn) vozBtn.addEventListener('click', iniciarVoz);
   if (vozInput) vozInput.addEventListener('keypress', (e) => { if (e.key === 'Enter' && vozInput.value.trim()) buscarLugar(vozInput.value); });
 }
-      
 
     function action(type) {
       if (type === 'sos') openSOS();
@@ -1346,7 +1137,7 @@ function openVinculacion() {
       state.userId = u.id;
       if (state.rol === 'cuidador') {
         state.adultoId = u.usuario_vinculado_id || null;
-        if (state.adultoId) cargarEstadoAdulto();
+        if (state.adultoId) { cargarEstadoAdulto(); iniciarRadarSOS(); }
       } else {
         cargarMedicacion();
         cargarCheckinDeHoy();
@@ -1354,134 +1145,54 @@ function openVinculacion() {
     }
   });
 }
-  
- function generarCodigo() {
-  return String(Math.floor(100000 + Math.random() * 900000));
-}
+
+ function generarCodigo() { return String(Math.floor(100000 + Math.random() * 900000)); }
 
 async function obtenerOCrearUsuario(rol) {
-  const res = await fetch(
-    SUPABASE_URL + '/rest/v1/usuarios_circulo?select=*&device_id=eq.' + encodeURIComponent(deviceId) + '&limit=1',
-    { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-  );
+  const res = await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?select=*&device_id=eq.' + encodeURIComponent(deviceId) + '&limit=1', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
   const datos = await res.json();
   if (datos && datos.length > 0) return datos[0];
-
   const cuerpo = { nombre: 'Usuario', device_id: deviceId, rol: rol };
   if (rol === 'adulto') cuerpo.codigo_vinculacion = generarCodigo();
+  const resCrear = await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo', { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify(cuerpo) });
+  const nuevo = await resCrear.json();
+  if (nuevo[0] && nuevo[0].codigo_vinculacion) { localStorage.setItem('cv_codigo_vinculacion', nuevo[0].codigo_vinculacion); state.codigoVinculacion = nuevo[0].codigo_vinculacion; }
+  return nuevo[0];
+}
 
-  const resCrear = await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo', {
-    method: 'POST',
-    headers: {
-      'apikey': SUPABASE_KEY,
-      'Authorization': 'Bearer ' + SUPABASE_KEY,
-      'Content-Type': 'application/json',
-      'Prefer': 'return=representation'
-    },
-    body: JSON.stringify(cuerpo)
-  });
- const nuevo = await resCrear.json();
-if (nuevo[0] && nuevo[0].codigo_vinculacion) {
-  localStorage.setItem('cv_codigo_vinculacion', nuevo[0].codigo_vinculacion);
-  state.codigoVinculacion = nuevo[0].codigo_vinculacion;
-}
-return nuevo[0];
-}
 async function vincularPorCodigo(codigo) {
-  const res = await fetch(
-    SUPABASE_URL + '/rest/v1/usuarios_circulo?select=*&codigo_vinculacion=eq.' + encodeURIComponent(codigo) + '&rol=eq.adulto',
-    { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
-  );
+  const res = await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?select=*&codigo_vinculacion=eq.' + encodeURIComponent(codigo) + '&rol=eq.adulto', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
   const datos = await res.json();
   if (!datos || datos.length === 0) return null;
   const adulto = datos[0];
-
-  const headers = {
-    'apikey': SUPABASE_KEY,
-    'Authorization': 'Bearer ' + SUPABASE_KEY,
-    'Content-Type': 'application/json',
-    'Prefer': 'return=minimal'
-  };
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' };
   const ahora = new Date().toISOString();
-
-  await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?id=eq.' + state.userId, {
-    method: 'PATCH', headers, body: JSON.stringify({ usuario_vinculado_id: adulto.id, vinculado_desde: ahora })
-  });
-  await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?id=eq.' + adulto.id, {
-    method: 'PATCH', headers, body: JSON.stringify({ usuario_vinculado_id: state.userId, vinculado_desde: ahora })
-  });
-
+  await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?id=eq.' + state.userId, { method: 'PATCH', headers, body: JSON.stringify({ usuario_vinculado_id: adulto.id, vinculado_desde: ahora }) });
+  await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?id=eq.' + adulto.id, { method: 'PATCH', headers, body: JSON.stringify({ usuario_vinculado_id: state.userId, vinculado_desde: ahora }) });
   return adulto;
 }
 
-    setInterval(() => {
-      const el = document.querySelector('.hero-saludo .eyebrow');
-      if (el) el.textContent = fechaHoraActual();
-    }, 60000);
-
+    setInterval(() => { const el = document.querySelector('.hero-saludo .eyebrow'); if (el) el.textContent = fechaHoraActual(); }, 60000);
 
 function activarNotificaciones() {
-  if (window.location.protocol === 'file:') {
-    showToast('🔔 Las notificaciones solo funcionan en el dominio');
-    return;
-  }
-  
-  if (!('Notification' in window)) {
-    showToast('🔔 Tu navegador no soporta notificaciones');
-    return;
-  }
-  
-  if (Notification.permission === 'granted') {
-    enviarNotificacion('🔔 Ya activadas', 'Vas a recibir recordatorios de medicación y check-in');
-    showToast('✅ Notificaciones activas');
-    return;
-  }
-  
-  if (Notification.permission === 'denied') {
-    showToast('⚠️ Bloqueadas. Andá a Chrome → Ajustes → Sitios → Notificaciones → circulovital.com.ar → Permitir');
-    return;
-  }
-  
-  Notification.requestPermission().then(permiso => {
-    if (permiso === 'granted') {
-      enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios');
-      showToast('✅ Notificaciones activadas');
-    } else {
-      showToast('⚠️ Permiso denegado');
-    }
-  }).catch(() => {
-    showToast('⚠️ Error al pedir permiso');
-  });
+  if (window.location.protocol === 'file:') { showToast('🔔 Las notificaciones solo funcionan en el dominio'); return; }
+  if (!('Notification' in window)) { showToast('🔔 Tu navegador no soporta notificaciones'); return; }
+  if (Notification.permission === 'granted') { enviarNotificacion('🔔 Ya activadas', 'Vas a recibir recordatorios de medicación y check-in'); showToast('✅ Notificaciones activas'); return; }
+  if (Notification.permission === 'denied') { showToast('⚠️ Bloqueadas. Andá a Chrome → Ajustes → Sitios → Notificaciones → circulovital.com.ar → Permitir'); return; }
+  Notification.requestPermission().then(permiso => { if (permiso === 'granted') { enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ Permiso denegado'); } }).catch(() => { showToast('⚠️ Error al pedir permiso'); });
 }
-  
-</script>
+
+  </script>
 
   <script>
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     OneSignalDeferred.push(async function(OneSignal) {
-      await OneSignal.init({
-        appId: "697126ee-0ddc-48bf-a98e-c79f359bfbd4",
-     serviceWorkerPath: '/service-worker.js'
-      });
-      
+      await OneSignal.init({ appId: "697126ee-0ddc-48bf-a98e-c79f359bfbd4", serviceWorkerPath: '/service-worker.js' });
       console.log('OneSignal inicializado');
-      console.log('Permiso notificaciones:', Notification.permission);
-      
-      // Suscribir al usuario
-      if (Notification.permission === 'granted') {
-        try {
-          await OneSignal.User.pushSubscription.optIn();
-          console.log('✅ Suscriptor registrado en OneSignal');
-        } catch (e) {
-          console.log('❌ Error optIn:', e);
-        }
-      } else {
-        console.log('⚠️ Permiso no dado, esperando...');
-      }
+      if (Notification.permission === 'granted') { try { await OneSignal.User.pushSubscription.optIn(); console.log('✅ Suscriptor registrado en OneSignal'); } catch (e) { console.log('❌ Error optIn:', e); } }
     });
-
   </script>
-  
+
   <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
   <script>eruda.init();</script>
 </body>
