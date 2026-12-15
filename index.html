@@ -318,6 +318,8 @@ async function supabaseQuery(table, filters = '') {
     const app = document.querySelector('#app');
     const modalRoot = document.querySelector('#modal-root');
     const toast = document.querySelector('#toast');
+    function calcularDistancia(a,b,c,d){const R=6371000,dLa=(c-a)*Math.PI/180,dLo=(d-b)*Math.PI/180,x=Math.sin(dLa/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dLo/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
+async function obtenerDireccion(lat,lon){try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&accept-language=es`);if(!r.ok)return null;const d=await r.json();return d.display_name?d.display_name.split(',').slice(0,2).join(', '):null;}catch(e){return null;}}
 
     function showToast(m){ toast.textContent=m; toast.classList.add('show'); clearTimeout(state.toastTimer); state.toastTimer=setTimeout(()=>toast.classList.remove('show'),3000); }
 
@@ -593,7 +595,11 @@ async function cargarEstadoAdulto() {
     const checkinHecho = cks.length > 0;
     const checkinHora = (cks[0] && cks[0].hora) ? cks[0].hora : '';
 
-    state.estadoAdulto = { nombre, total, hechas, checkinHecho, checkinHora };
+    const rL = await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta?select=lat,lon,creado_en&user_id=eq.' + state.adultoId + '&order=creado_en.desc&limit=1', { headers: H });
+    const locs = rL.ok ? await rL.json() : [];
+    let lat=null, lon=null, haceMin=null, dir=null;
+    if (locs[0]) { lat=locs[0].lat; lon=locs[0].lon; haceMin=Math.floor((Date.now()-new Date(locs[0].creado_en))/60000); dir=await obtenerDireccion(lat,lon); }
+    state.estadoAdulto = { nombre, total, hechas, checkinHecho, checkinHora, lat, lon, haceMin, dir };
     render();
   } catch (e) { console.log('estadoAdulto:', e.message); }
 }
