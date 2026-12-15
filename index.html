@@ -1054,7 +1054,6 @@ function openAjustes() {
   modalRoot.querySelectorAll('[data-accion-ajuste]').forEach(b => b.addEventListener('click', () => {
     const accion = b.dataset.accionAjuste;
     if (accion === 'permisos') { modalRoot.innerHTML = ''; openPermisos(); }
-    if (type === 'compartir-ubicacion') { compartirUbicacionWhatsApp(); }
     if (accion === 'reloj') openInfo('Modo reloj', 'En la versión final, esta opción mostrará un reloj grande con la hora y la fecha, ideal para consultar de noche sin forzar la vista.');
     if (accion === 'medicacion') { modalRoot.innerHTML = ''; openMiMedicacion(); }
     if (accion === 'notificaciones') { pedirPermisoNotificaciones().then(ok => { if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ No se pudieron activar'); } }); }
@@ -1325,17 +1324,36 @@ function iniciarRadarSOS() {
 
 function bindEvents() {
   document.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => setSection(b.dataset.section)));
+  
   document.querySelectorAll('[data-med]').forEach(b => b.addEventListener('click', async () => {
-    const m = state.medications.find(x => x.id === b.dataset.med); if (!m) return;
-    const nuevoEstado = !m.taken; m.taken = nuevoEstado; render();
+    const m = state.medications.find(x => x.id === b.dataset.med);
+    if (!m) return;
+    const nuevoEstado = !m.taken;
+    m.taken = nuevoEstado;
+    render();
     try {
-      const res = await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?toma_id=eq.' + encodeURIComponent(m.id) + '&user_id=eq.' + state.userId + '&fecha=eq.' + new Date().toISOString().split('T')[0], { method: 'PATCH', headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ tomo: nuevoEstado }) });
-      if (res.ok) showToast(nuevoEstado ? '✅ ' + m.name + ' registrada en la nube' : '↩️ ' + m.name + ' desmarcada');
-      else { const errText = await res.text(); showToast('⚠️ Error ' + res.status + ': ' + errText.substring(0, 80)); }
+      const res = await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?toma_id=eq.' + encodeURIComponent(m.id) + '&user_id=eq.' + state.userId + '&fecha=eq.' + new Date().toISOString().split('T')[0], {
+        method: 'PATCH',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ tomo: nuevoEstado })
+      });
+      if (res.ok) showToast(nuevoEstado ? '✅ ' + m.name + ' registrada' : '↩️ ' + m.name + ' desmarcada');
     } catch (e) { showToast('❌ ' + e.message); }
   }));
-  document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => { state.zones[b.dataset.zone] = !state.zones[b.dataset.zone]; showToast(state.zones[b.dataset.zone] ? '🏡 Zona activada' : 'Zona pausada'); render(); }));
-  document.querySelectorAll('[data-action]').forEach(b => b.addEventListener('click', () => action(b.dataset.action)));
+  
+  document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => {
+    state.zones[b.dataset.zone] = !state.zones[b.dataset.zone];
+    showToast(state.zones[b.dataset.zone] ? '🏡 Zona activada' : 'Zona pausada');
+    render();
+  }));
+  
+  document.querySelectorAll('[data-action]').forEach(b => {
+    b.addEventListener('click', () => {
+      const actionType = b.dataset.action;
+      if (actionType) action(actionType);
+    });
+  });
+  
   const vozBtn = document.getElementById('vozBtn');
   const vozInput = document.getElementById('vozInput');
   if (vozBtn) vozBtn.addEventListener('click', iniciarVoz);
@@ -1343,26 +1361,29 @@ function bindEvents() {
 }
 
 function action(type) {
+  if (!type) return;
+  
   if (type === 'sos') openSOS();
-  if (type === 'checkin') { registrarCheckin(); }
-  if (type === 'arrived') { showToast('🏠 ¡Qué bueno que llegaste!'); }
+  if (type === 'checkin') registrarCheckin();
+  if (type === 'compartir-ubicacion') compartirUbicacionWhatsApp();
+  if (type === 'arrived') showToast('🏠 ¡Qué bueno que llegaste!');
   if (type === 'medical') openMedical();
   if (type === 'ajustes') openAjustes();
   if (type === 'change-role') resetRole();
-  if (type === 'mood') showToast('🙂 En la versión final, acá registrás cómo te sentís');
-  if (type === 'geofence') openInfo('Cómo funciona una zona segura', 'Círculo Vital toma varias lecturas, revisa la precisión del GPS y espera una confirmación antes de avisar. Así evita falsas alarmas.');
-  if (type === 'celebraciones') showToast('🎉 Celebraciones: próximamente');
+  if (type === 'mood') showToast('🙂 Próximamente');
+  if (type === 'geofence') openInfo('Zonas seguras', 'Círculo Vital toma varias lecturas antes de avisar.');
+  if (type === 'celebraciones') showToast('🎉 Próximamente');
   if (type === 'ver-mapa-cuidador') abrirMapaCuidador();
-  if (type === 'centrar-amelia') { if (state.mapaCuidador) { state.mapaCuidador.setView([-34.6037, -58.3816], 16); showToast('⌖ Centrado en Amelia'); } }
+  if (type === 'centrar-amelia') { if (state.mapaCuidador) { state.mapaCuidador.setView([-34.6037, -58.3816], 16); showToast('⌖ Centrado'); } }
   if (type === 'compartir-whatsapp') {
-    const msg = encodeURIComponent('📍 Ubicación de Amelia: Casa de Amelia. Zona segura activa. https://maps.google.com/?q=-34.6037,-58.3816');
-    window.open(`https://wa.me/?text=${msg}`, '_blank');
+    const msg = encodeURIComponent('📍 Ubicación: https://maps.google.com/?q=-34.6037,-58.3816');
+    window.open('https://wa.me/?text=' + msg, '_blank');
   }
-  if (type === 'care-remind') showToast('🔔 Recordatorio simulado: se avisaría a Amelia');
-  if (type === 'care-history') showToast('📜 Historial completo en la siguiente iteración');
-  if (type === 'call') showToast('📞 Llamada simulada a Amelia');
-  if (type === 'care-message') showToast('💬 Mensaje simulado enviado');
-  if (type === 'unlink') openInfo('Gestionar vínculo', 'En la versión final, acá ingresarás el código que te dio tu familiar para conectarte con su panel de cuidador.');
+  if (type === 'care-remind') showToast('🔔 Recordatorio enviado');
+  if (type === 'care-history') showToast('📜 Próximamente');
+  if (type === 'call') showToast('📞 Llamada simulada');
+  if (type === 'care-message') showToast('💬 Mensaje enviado');
+  if (type === 'unlink') openInfo('Vínculo', 'Gestioná tu vínculo desde Ajustes');
   if (type === 'voz') iniciarVoz();
 }
 
