@@ -274,6 +274,8 @@
  codigoVinculacion: localStorage.getItem('cv_codigo_vinculacion') || null,
   rol: window.localStorage.getItem('cv_rol') || '',
   userId: localStorage.getItem('cv_user_id') || null,
+  adultoId: null,
+  estadoAdulto: null,
   section: 'inicio',
   checkin: false, shared: false,
   zones: { casa: true, plaza: true, farmacia: false },
@@ -336,7 +338,13 @@ async function supabaseQuery(table, filters = '') {
     if (rol === 'cuidador' && !u.usuario_vinculado_id) {
       openVinculacion();
     }
-    cargarMedicacion();
+    if (rol === 'cuidador') {
+      state.adultoId = u.usuario_vinculado_id || null;
+      if (state.adultoId) cargarEstadoAdulto();
+    } else {
+      cargarMedicacion();
+      cargarCheckinDeHoy();
+    }
   });
 }
 
@@ -487,6 +495,91 @@ function enviarNotificacion(titulo, cuerpo) {
     showToast('🔔 ' + titulo + ' · ' + cuerpo);
   });
 }
+
+// ===== MOTOR DE RECORDATORIOS: avisa las tomas ya vencidas sin confirmar =====
+function revisarTomasVencidas() {
+  const ahora = new Date();
+  const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
+  state.medications.forEach(m => {
+    if (m.taken) return;
+    const [h, min] = (m.time || '00:00').split(':').map(Number);
+    const tomaMin = h * 60 + min;
+    if (tomaMin <= ahoraMin) {
+      enviarNotificacion(
+        '💊 Toma pendiente: ' + (m.name || 'medicación'),
+        'Era para las ' + m.time + '. Tocá la app para confirmar que ya la tomaste.'
+      );
+    }
+  });
+}
+
+// ===== CHECK-IN REAL (Supabase) =====
+async function cargarCheckinDeHoy() {
+  if (!state.userId) return;
+  const hoy = new Date().toISOString().split('T')[0];
+  try {
+    const res = await fetch(
+      SUPABASE_URL + '/rest/v1/checkins_diarios?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }
+    );
+    if (res.ok) {
+      const datos = await res.json();
+      if (datos && datos.length) { state.checkin = true; render(); }
+    }
+  } catch (e) { console.log('checkin read:', e.message); }
+}
+
+async function registrarCheckin() {
+  if (state.checkin) { showToast('💚 Ya avisaste hoy'); return; }
+  const hoy = new Date().toISOString().split('T')[0];
+  const ahora = new Date();
+  const hora = String(ahora.getHours()).padStart(2,'0') + ':' + String(ahora.getMinutes()).padStart(2,'0');
+  try {
+    const res = await fetch(SUPABASE_URL + '/rest/v1/checkins_diarios', {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type':'application/json', 'Prefer':'return=minimal' },
+      body: JSON.stringify({ user_id: state.userId, fecha: hoy, hora: hora, estado: 'bien' })
+    });
+    if (res.ok) {
+      state.checkin = true;
+      render();
+      enviarNotificacion('💚 Check-in enviado', 'Tu familia ya sabe que estás bien');
+      showToast('✅ Avisaste que estás bien');
+    } else {
+      const t = await res.text();
+      showToast('⚠️ No se guardó el check-in: ' + t.substring(0,80));
+    }
+  } catch (e) { showToast('❌ ' + e.message); }
+}
+
+// ===== ESTADO DEL ADULTO PARA EL CUIDADOR (Supabase) =====
+async function cargarEstadoAdulto() {
+  if (!state.adultoId) return;
+  const hoy = new Date().toISOString().split('T')[0];
+  const H = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY };
+  try {
+    const rU = await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?select=nombre&id=eq.' + state.adultoId, { headers: H });
+    const u = rU.ok ? await rU.json() : [];
+    const nombre = (u[0] && u[0].nombre) || 'tu familiar';
+
+    const rP = await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.adultoId + '&activo=eq.true&order=hora.asc', { headers: H });
+    const plan = rP.ok ? await rP.json() : [];
+    const rT = await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?select=*&user_id=eq.' + state.adultoId + '&fecha=eq.' + hoy, { headers: H });
+    const tomas = rT.ok ? await rT.json() : [];
+    const mapT = {}; tomas.forEach(t => mapT[t.toma_id] = t.tomo);
+    const total = plan.length;
+    const hechas = plan.filter(p => mapT[p.id] === true).length;
+
+    const rC = await fetch(SUPABASE_URL + '/rest/v1/checkins_diarios?select=*&user_id=eq.' + state.adultoId + '&fecha=eq.' + hoy, { headers: H });
+    const cks = rC.ok ? await rC.json() : [];
+    const checkinHecho = cks.length > 0;
+    const checkinHora = (cks[0] && cks[0].hora) ? cks[0].hora : '';
+
+    state.estadoAdulto = { nombre, total, hechas, checkinHecho, checkinHora };
+    render();
+  } catch (e) { console.log('estadoAdulto:', e.message); }
+}
+
 async function cargarMedicacion() {
   if (!state.userId) {
     showToast('⚠️ No hay usuario registrado');
@@ -560,6 +653,7 @@ async function cargarMedicacion() {
     }));
     
     render();
+    revisarTomasVencidas();
     programarRecordatorios();
   } catch (e) {
     showToast('❌ ' + e.message);
@@ -567,7 +661,7 @@ async function cargarMedicacion() {
 }
 
 function programarRecordatorios() {
-  if (!pedirPermisoNotificaciones()) return;
+  pedirPermisoNotificaciones();
   
   const ahora = new Date();
   const ahoraMin = ahora.getHours() * 60 + ahora.getMinutes();
@@ -678,30 +772,38 @@ function programarRecordatorios() {
     }
 
     function caregiverView() {
+      const ea = state.estadoAdulto || {};
+      const nombreAd = ea.nombre || 'Amelia';
+      const total = (ea.total != null) ? ea.total : 3;
+      const hechas = (ea.hechas != null) ? ea.hechas : 2;
+      const ckHecho = ea.checkinHecho || false;
+      const ckHora = ea.checkinHora || '20:00';
+      const iniciales = nombreAd.trim().split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase();
+      const pendientes = total - hechas;
       return `${header()}<main class="page">
         <div class="caregiver-franja">
-          <div class="avatar">AL</div>
+          <div class="avatar">${iniciales}</div>
           <div class="texto">
             <p class="eyebrow">panel de cuidado</p>
             <strong>Hola, Daniel.</strong>
-            <small>Así está Amelia ahora · hace 1 min</small>
+            <small>Así está ${nombreAd} ahora · hace 1 min</small>
           </div>
-          <div class="estado">● Todo en orden</div>
+          <div class="estado">${ckHecho ? '● Todo en orden' : '● Check-in pendiente'}</div>
         </div>
         <div class="grid grid-3" style="margin-bottom:16px">
-          <section class="card kpi"><div class="kpi-label">MEDICACIÓN</div><div class="kpi-value">2/3</div><div class="kpi-note">Una toma pendiente</div></section>
+          <section class="card kpi"><div class="kpi-label">MEDICACIÓN</div><div class="kpi-value">${hechas}/${total}</div><div class="kpi-note">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Todas registradas'}</div></section>
           <section class="card kpi"><div class="kpi-label">UBICACIÓN</div><div class="kpi-value">Casa</div><div class="kpi-note">Actualizada hace 1 min</div></section>
-          <section class="card kpi"><div class="kpi-label">CHECK-IN</div><div class="kpi-value">20:00</div><div class="kpi-note">Pedido programado</div></section>
+          <section class="card kpi"><div class="kpi-label">CHECK-IN</div><div class="kpi-value">${ckHecho ? '✔' : '—'}</div><div class="kpi-note">${ckHecho ? ('Hecho a las '+ckHora) : 'Pendiente hoy'}</div></section>
         </div>
         <div class="grid grid-2">
           <section class="card">
-            <div class="card-header"><div><p class="eyebrow">estado general</p><h2>Tu familiar está bien</h2><p>La app combina salud y seguridad en un solo resumen.</p></div><div class="icon-bubble mint">✓</div></div>
-            <div class="care-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">Vitamina D pendiente</div><div class="row-sub">Programada para las 13:00</div></div></div><button class="check-chip" data-action="care-remind">Recordar</button></div>
-            <div class="care-row"><div class="row-left"><div class="row-icon">📍</div><div><div class="row-title">Última ubicación</div><div class="row-sub">Casa de Amelia · hace 1 minuto</div></div></div><button class="check-chip done" data-action="ver-mapa-cuidador">Ver mapa</button></div>
-            <div class="care-row"><div class="row-left"><div class="row-icon">💚</div><div><div class="row-title">Próximo check-in</div><div class="row-sub">Se pedirá hoy a las 20:00</div></div></div><span class="pill">Programado</span></div>
+            <div class="card-header"><div><p class="eyebrow">estado general</p><h2>${nombreAd} está bien</h2><p>La app combina salud y seguridad en un solo resumen.</p></div><div class="icon-bubble mint">✓</div></div>
+            <div class="care-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Medicación al día'}</div><div class="row-sub">${hechas} de ${total} confirmadas hoy</div></div></div><button class="check-chip" data-action="care-remind">Recordar</button></div>
+            <div class="care-row"><div class="row-left"><div class="row-icon">📍</div><div><div class="row-title">Última ubicación</div><div class="row-sub">Casa de ${nombreAd} · hace 1 minuto</div></div></div><button class="check-chip done" data-action="ver-mapa-cuidador">Ver mapa</button></div>
+            <div class="care-row"><div class="row-left"><div class="row-icon">💚</div><div><div class="row-title">Check-in de hoy</div><div class="row-sub">${ckHecho ? 'Avisó que está bien a las '+ckHora : 'Todavía no avisó hoy'}</div></div></div><span class="pill">${ckHecho ? 'Hecho' : 'Pendiente'}</span></div>
           </section>
           <section class="card">
-            <div class="card-header"><div><p class="eyebrow">ubicación</p><h2>Amelia está en casa</h2><p>Zona segura activa · radio 200 m</p></div><div class="icon-bubble blue">⌖</div></div>
+            <div class="card-header"><div><p class="eyebrow">ubicación</p><h2>${nombreAd} está en casa</h2><p>Zona segura activa · radio 200 m</p></div><div class="icon-bubble blue">⌖</div></div>
             <div id="mapaCuidadorChico" style="height:210px;border-radius:17px;overflow:hidden;"></div>
             <button class="action-btn soft-blue" style="margin-top:13px;width:100%" data-action="ver-mapa-cuidador">🗺️ Ver mapa completo</button>
           </section>
@@ -711,16 +813,16 @@ function programarRecordatorios() {
           <div class="timeline">
             <div class="event-row"><div class="row-left"><div class="row-icon">📱</div><div><div class="row-title">Abrió Círculo Vital</div><div class="row-sub">12:42 · desde su teléfono</div></div></div><span class="pill">Normal</span></div>
             <div class="event-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">Registró Enalapril</div><div class="row-sub">08:04 · toma confirmada</div></div></div><span class="pill">Salud</span></div>
-            <div class="event-row"><div class="row-left"><div class="row-icon">🏡</div><div><div class="row-title">Entró a Casa de Amelia</div><div class="row-sub">07:51 · zona segura</div></div></div><span class="pill">Seguridad</span></div>
+            <div class="event-row"><div class="row-left"><div class="row-icon">🏡</div><div><div class="row-title">Entró a Casa de ${nombreAd}</div><div class="row-sub">07:51 · zona segura</div></div></div><span class="pill">Seguridad</span></div>
           </div>
         </section>
         <div class="quick-actions" style="margin-top:16px">
-          <button class="action-btn primary" data-action="call">📞 Llamar a Amelia</button>
+          <button class="action-btn primary" data-action="call">📞 Llamar a ${nombreAd}</button>
           <button class="action-btn soft-blue" data-action="care-message">💬 Enviar mensaje</button>
           <button class="action-btn soft-amber" data-action="care-remind">🔔 Recordar toma</button>
           <button class="action-btn" data-action="unlink">⚙ Gestionar vínculo</button>
         </div>
-        <p class="footer-note">Prototipo demostrativo · los avisos todavía no se envían de verdad.</p>
+        <p class="footer-note">Prototipo · medicación y check-in ya son reales desde Supabase.</p>
       </main>`;
     }
 
@@ -874,7 +976,7 @@ function programarRecordatorios() {
       "💡 Mantené presionado el botón de emergencia por 3 segundos.",
       "💧 Un vasito de agua cada tanto mantiene la cabeza fresca.",
       "🚶 Caminar 20 minutos al día mejora tu salud y tu ánimo.",
-      "📱 Visitá nuestras apps: iaparamayores.github.io",
+      "📱 Visitá nuestras apps: circulovital.com.ar",
       "🤗 Un abrazo a tiempo vale más que mil palabras."
     ];
     let idxConsejo = 0;
@@ -924,17 +1026,11 @@ function programarRecordatorios() {
             <span style="font-size:20px">📋</span>
             <div><div style="font-weight:700">Editar ficha médica</div><div style="font-size:11px;color:var(--muted);font-weight:400">Datos importantes de salud</div></div>
           </button>
+          <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left">
+            <span style="font-size:20px">🔔</span>
+            <div><div style="font-weight:700">Activar notificaciones</div><div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div></div>
+          </button>
         </div>
-        <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left">
-  <span style="font-size:20px">🔔</span>
-  <div>
-    <button class="action-btn" onclick="activarNotificaciones()" style="justify-content:flex-start;text-align:left">
-  <span style="font-size:20px">🔔</span>
-  <div>
-    <div style="font-weight:700">Activar notificaciones</div>
-    <div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div>
-  </div>
-</button>
         <div class="modal-actions"><button class="action-btn" data-close-modal style="margin-top:16px">Cerrar</button></div>
       </div></div>`;
 
@@ -943,23 +1039,16 @@ function programarRecordatorios() {
         const accion = b.dataset.accionAjuste;
         if (accion === 'reloj') openInfo('Modo reloj', 'En la versión final, esta opción mostrará un reloj grande con la hora y la fecha, ideal para consultar de noche sin forzar la vista.');
         if (accion === 'medicacion') { modalRoot.innerHTML = ''; openMiMedicacion(); }
-        if (accion === 'vinculo') {
         if (accion === 'notificaciones') {
-  pedirPermisoNotificaciones().then(ok => {
-    if (ok) {
-      enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.');
-      showToast('✅ Notificaciones activadas');
-    } else {
-      showToast('⚠️ No se pudieron activar');
-    }
-  });
-}
-  if (state.rol === 'adulto') {
-    obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo));
-  } else {
-    openVinculacion();
-  }
-}
+          pedirPermisoNotificaciones().then(ok => {
+            if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.'); showToast('✅ Notificaciones activadas'); }
+            else { showToast('⚠️ No se pudieron activar'); }
+          });
+        }
+        if (accion === 'vinculo') {
+          if (state.rol === 'adulto') { obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo)); }
+          else { openVinculacion(); }
+        }
         if (accion === 'ficha') { modalRoot.innerHTML = ''; openMedical(); }
       }));
     }
@@ -1047,11 +1136,6 @@ async function openMiMedicacion() {
       </div>`).join('');
 
   modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="text-align:left">
-  // Evitar que los clicks dentro del modal cierren el backdrop
-const modal = modalRoot.querySelector('.modal');
-if (modal) {
-  modal.addEventListener('click', e => e.stopPropagation());
-}
     <div class="modal-icon" style="background:var(--mint)">💊</div>
     <h2 style="text-align:center">Mi medicación</h2>
     <div id="listaPlan" style="margin:14px 0">${lista}</div>
@@ -1072,7 +1156,6 @@ if (modal) {
   </div></div>`;
 
   modalRoot.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', e => {
-  // Solo cerrar si se hizo clic directamente en el backdrop (no en el modal ni sus hijos)
   if (e.target === b) modalRoot.innerHTML = '';
 }));
 
@@ -1129,6 +1212,8 @@ function openVinculacion() {
       if (adulto) {
         modalRoot.innerHTML = '';
         showToast('✅ Conectado con ' + (adulto.nombre || 'tu familiar'));
+        state.adultoId = adulto.id;
+        cargarEstadoAdulto();
         render();
       } else {
         showToast('❌ Código no encontrado');
@@ -1199,7 +1284,7 @@ function openVinculacion() {
 
     function action(type) {
       if (type === 'sos') openSOS();
-      if (type === 'checkin') { state.checkin = true; showToast('💚 Aviso enviado: tu familia sabe que estás bien'); render(); }
+      if (type === 'checkin') { registrarCheckin(); }
       if (type === 'share') { state.shared = true; showToast('📍 Ubicación compartida de forma simulada'); render(); }
       if (type === 'arrived') { showToast('🏠 ¡Qué bueno que llegaste!'); }
       if (type === 'medical') openMedical();
@@ -1229,7 +1314,13 @@ function openVinculacion() {
     if (u && u.id) {
       localStorage.setItem('cv_user_id', u.id);
       state.userId = u.id;
-      cargarMedicacion();
+      if (state.rol === 'cuidador') {
+        state.adultoId = u.usuario_vinculado_id || null;
+        if (state.adultoId) cargarEstadoAdulto();
+      } else {
+        cargarMedicacion();
+        cargarCheckinDeHoy();
+      }
     }
   });
 }
@@ -1301,7 +1392,7 @@ async function vincularPorCodigo(codigo) {
 
 function activarNotificaciones() {
   if (window.location.protocol === 'file:') {
-    showToast('🔔 Las notificaciones solo funcionan en GitHub Pages');
+    showToast('🔔 Las notificaciones solo funcionan en el dominio');
     return;
   }
   
@@ -1317,7 +1408,7 @@ function activarNotificaciones() {
   }
   
   if (Notification.permission === 'denied') {
-    showToast('⚠️ Bloqueadas. Andá a Chrome → Ajustes → Sitios → Notificaciones → iaparamayores.github.io → Permitir');
+    showToast('⚠️ Bloqueadas. Andá a Chrome → Ajustes → Sitios → Notificaciones → circulovital.com.ar → Permitir');
     return;
   }
   
