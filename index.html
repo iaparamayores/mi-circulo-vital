@@ -1041,26 +1041,43 @@ function openAjustes() {
     <h2 style="text-align:center">Ajustes</h2>
     <p style="text-align:center">Configurá tu experiencia</p>
     <div style="display:grid;gap:10px;margin-top:16px">
-      <button class="action-btn" data-accion-ajuste="permisos" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">📋</span><div><div style="font-weight:700">Mis permisos</div><div style="font-size:11px;color:var(--muted);font-weight:400">Revisar y cambiar permisos</div></div></button>
-      <button class="action-btn" data-accion-ajuste="medicacion" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">💊</span><div><div style="font-weight:700">Mi medicación</div><div style="font-size:11px;color:var(--muted);font-weight:400">Cargá y editá tus pastillas</div></div></button>
-      <button class="action-btn" data-accion-ajuste="reloj" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">⏰</span><div><div style="font-weight:700">Modo reloj</div><div style="font-size:11px;color:var(--muted);font-weight:400">Pantalla grande para la noche</div></div></button>
-      <button class="action-btn" data-accion-ajuste="vinculo" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">👥</span><div><div style="font-weight:700">Gestionar vínculo</div><div style="font-size:11px;color:var(--muted);font-weight:400">${state.rol === 'adulto' ? 'Código: ' + (state.codigoVinculacion || '...') : 'Conectarse con el adulto'}</div></div></button>
-      <button class="action-btn" data-accion-ajuste="ficha" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">📋</span><div><div style="font-weight:700">Editar ficha médica</div><div style="font-size:11px;color:var(--muted);font-weight:400">Datos importantes de salud</div></div></button>
-      <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">🔔</span><div><div style="font-weight:700">Activar notificaciones</div><div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div></div></button>
+      <button class="action-btn" onclick="cerrarAjustesY(irAPermisos)" style="justify-content:flex-start;text-align:left">
+        <span style="font-size:20px">📋</span>
+        <div><div style="font-weight:700">Mis permisos</div><div style="font-size:11px;color:var(--muted);font-weight:400">Revisar y cambiar permisos</div></div>
+      </button>
+      <button class="action-btn" onclick="cerrarAjustesY(irAMedicacion)" style="justify-content:flex-start;text-align:left">
+        <span style="font-size:20px">💊</span>
+        <div><div style="font-weight:700">Mi medicación</div><div style="font-size:11px;color:var(--muted);font-weight:400">Cargá y editá tus pastillas</div></div>
+      </button>
+      <button class="action-btn" onclick="cerrarAjustesY(irAReloj)" style="justify-content:flex-start;text-align:left">
+        <span style="font-size:20px">⏰</span>
+        <div><div style="font-weight:700">Modo reloj</div><div style="font-size:11px;color:var(--muted);font-weight:400">Pantalla grande para la noche</div></div>
+      </button>
+      <button class="action-btn" onclick="cerrarAjustesY(irAVinculo)" style="justify-content:flex-start;text-align:left">
+        <span style="font-size:20px">👥</span>
+        <div><div style="font-weight:700">Gestionar vínculo</div><div style="font-size:11px;color:var(--muted);font-weight:400">${state.rol === 'adulto' ? 'Código: ' + (state.codigoVinculacion || '...') : 'Conectarse con el adulto'}</div></div>
+      </button>
+      <button class="action-btn" onclick="cerrarAjustesY(irAFicha)" style="justify-content:flex-start;text-align:left">
+        <span style="font-size:20px">📋</span>
+        <div><div style="font-weight:700">Editar ficha médica</div><div style="font-size:11px;color:var(--muted);font-weight:400">Datos importantes de salud</div></div>
+      </button>
+      <button class="action-btn" onclick="cerrarAjustesY(irANotificaciones)" style="justify-content:flex-start;text-align:left">
+        <span style="font-size:20px">🔔</span>
+        <div><div style="font-weight:700">Activar notificaciones</div><div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div></div>
+      </button>
     </div>
-    <div class="modal-actions"><button class="action-btn" data-close-modal style="margin-top:16px">Cerrar</button></div>
+    <div class="modal-actions"><button class="action-btn" onclick="modalRoot.innerHTML=''" style="margin-top:16px">Cerrar</button></div>
   </div></div>`;
-  modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
-  modalRoot.querySelectorAll('[data-accion-ajuste]').forEach(b => b.addEventListener('click', () => {
-    const accion = b.dataset.accionAjuste;
-    if (accion === 'permisos') { modalRoot.innerHTML = ''; openPermisos(); }
-    if (accion === 'reloj') openInfo('Modo reloj', 'En la versión final, esta opción mostrará un reloj grande con la hora y la fecha, ideal para consultar de noche sin forzar la vista.');
-    if (accion === 'medicacion') { modalRoot.innerHTML = ''; openMiMedicacion(); }
-    if (accion === 'notificaciones') { pedirPermisoNotificaciones().then(ok => { if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ No se pudieron activar'); } }); }
-    if (accion === 'vinculo') { if (state.rol === 'adulto') { obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo)); } else { openVinculacion(); } }
-    if (accion === 'ficha') { modalRoot.innerHTML = ''; openMedical(); }
-  }));
 }
+
+// Funciones helper para cerrar Ajustes y abrir el modal correspondiente
+function cerrarAjustesY(fn) { modalRoot.innerHTML = ''; fn(); }
+function irAPermisos() { openPermisos(); }
+function irAMedicacion() { openMiMedicacion(); }
+function irAReloj() { openInfo('Modo reloj', 'En la versión final, esta opción mostrará un reloj grande con la hora y la fecha, ideal para consultar de noche sin forzar la vista.'); }
+function irAVinculo() { if (state.rol === 'adulto') { obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo)); } else { openVinculacion(); } }
+function irAFicha() { openMedical(); }
+function irANotificaciones() { pedirPermisoNotificaciones().then(ok => { if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios.'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ No se pudieron activar'); } }); }
 
 function openPermisos() {
   modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="text-align:left">
