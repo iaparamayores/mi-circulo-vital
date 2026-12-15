@@ -32,30 +32,75 @@
     button { cursor: pointer; }
     button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #8cd8c2; outline-offset: 3px; }
 
-    #pantallaBienvenida {
+    #pantallaBienvenida, #pantallaPermisos {
       position: fixed; inset: 0; z-index: 9999;
       background: linear-gradient(135deg, #075447 0%, #0b6b5b 100%);
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
       padding: 2rem; color: white; text-align: center;
     }
-    #pantallaBienvenida h1 {
+    #pantallaBienvenida h1, #pantallaPermisos h1 {
       font-family: Fraunces, serif; font-size: 2.8rem;
       margin-bottom: 0.5rem; letter-spacing: -.02em;
     }
-    #pantallaBienvenida .sub {
+    #pantallaBienvenida .sub, #pantallaPermisos .sub {
       font-size: 1.2rem; opacity: 0.9; margin-bottom: 2.5rem;
     }
-    .btn-rol {
+    .btn-rol, .btn-empezar {
       width: 100%; max-width: 320px;
       padding: 1.2rem; margin: 0.6rem 0;
       border: none; border-radius: 1rem;
       font-size: 1.1rem; font-weight: 700;
       box-shadow: 0 4px 6px rgba(0,0,0,0.2);
     }
-    .btn-rol:active { transform: scale(0.95); }
+    .btn-rol:active, .btn-empezar:active { transform: scale(0.95); }
     .btn-adulto { background: #e0f2fe; color: #0369a1; }
     .btn-cuidador { background: #fef3c7; color: #92400e; }
+    .btn-empezar { background: var(--lime); color: var(--teal-deep); font-size: 1.3rem; margin-top: 2rem; }
+
+    .permiso-card {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 1rem;
+      padding: 1.2rem;
+      margin: 0.8rem 0;
+      width: 100%;
+      max-width: 400px;
+      text-align: left;
+    }
+    .permiso-card h3 {
+      margin: 0 0 0.5rem 0;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .permiso-card p {
+      margin: 0 0 1rem 0;
+      font-size: 0.9rem;
+      opacity: 0.9;
+      line-height: 1.4;
+    }
+    .toggle-container {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .toggle-btn {
+      flex: 1;
+      padding: 0.6rem;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 0.5rem;
+      background: transparent;
+      color: white;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .toggle-btn.active {
+      background: var(--lime);
+      color: var(--teal-deep);
+      border-color: var(--lime);
+    }
 
     .topbar { background: var(--teal-deep); color: white; padding: 14px 22px 16px; position: sticky; top: 0; z-index: 10; box-shadow: 0 5px 20px rgba(5, 50, 42, .16); }
     .topbar-inner { max-width: 1120px; width: 100%; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
@@ -263,6 +308,49 @@
     <button class="btn-rol btn-cuidador" onclick="elegirRol('cuidador')">🛡️ Soy Familiar / Cuidador</button>
   </div>
 
+  <div id="pantallaPermisos" style="display:none;">
+    <h1>📋 Tus permisos</h1>
+    <p class="sub">Vos decidís qué compartís. Podés cambiarlo cuando quieras.</p>
+    
+    <div class="permiso-card">
+      <h3>📍 Ubicación</h3>
+      <p>Tu familiar podrá ver dónde estás en caso de emergencia.</p>
+      <div class="toggle-container">
+        <button class="toggle-btn active" data-permiso="ubicacion" data-valor="true">✅ Activado</button>
+        <button class="toggle-btn" data-permiso="ubicacion" data-valor="false">❌ Desactivado</button>
+      </div>
+    </div>
+
+    <div class="permiso-card">
+      <h3>🚨 Alertas de emergencia</h3>
+      <p>Avisamos a tu familiar si tocás SOS o hay riesgo.</p>
+      <div class="toggle-container">
+        <button class="toggle-btn active" data-permiso="alertas" data-valor="true">✅ Activado</button>
+        <button class="toggle-btn" data-permiso="alertas" data-valor="false">❌ Desactivado</button>
+      </div>
+    </div>
+
+    <div class="permiso-card">
+      <h3>💊 Medicación y salud</h3>
+      <p>Tu familiar verá tus tomas y controles de salud.</p>
+      <div class="toggle-container">
+        <button class="toggle-btn active" data-permiso="medicacion" data-valor="true">✅ Activado</button>
+        <button class="toggle-btn" data-permiso="medicacion" data-valor="false">❌ Desactivado</button>
+      </div>
+    </div>
+
+    <div class="permiso-card">
+      <h3>👥 Agregar cuidadores</h3>
+      <p>Autorizás que familiares te acompañen en tu cuidado.</p>
+      <div class="toggle-container">
+        <button class="toggle-btn active" data-permiso="cuidadores" data-valor="true">✅ Activado</button>
+        <button class="toggle-btn" data-permiso="cuidadores" data-valor="false">❌ Desactivado</button>
+      </div>
+    </div>
+
+    <button class="btn-empezar" onclick="guardarPermisos()">Empezar a usar la app</button>
+  </div>
+
   <div id="app"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="modal-root"></div>
@@ -286,10 +374,10 @@
   toastTimer: null, sosTimer: null,
   mapa: null, mapaCuidador: null,
   userMarker: null, zonaSegura: null,
-  watchId: null, currentLat: null, currentLon: null
+  watchId: null, currentLat: null, currentLon: null,
+  permisos: { ubicacion: true, alertas: true, medicacion: true, cuidadores: true }
 };
 
-// ===== SUPABASE =====
 const SUPABASE_URL = 'https://vqezdcdalprvjdtdrqzx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_5RI8bz70kqj7H2TIX6H8uQ_LlZnQtKO';
 
@@ -299,49 +387,141 @@ if (!deviceId) {
   localStorage.setItem('cv_device_id', deviceId);
 }
 
-    const app = document.querySelector('#app');
-    const modalRoot = document.querySelector('#modal-root');
-    const toast = document.querySelector('#toast');
+const app = document.querySelector('#app');
+const modalRoot = document.querySelector('#modal-root');
+const toast = document.querySelector('#toast');
 
-    function showToast(m){ toast.textContent=m; toast.classList.add('show'); clearTimeout(state.toastTimer); state.toastTimer=setTimeout(()=>toast.classList.remove('show'),3000); }
+function showToast(m){ toast.textContent=m; toast.classList.add('show'); clearTimeout(state.toastTimer); state.toastTimer=setTimeout(()=>toast.classList.remove('show'),3000); }
 
-    function elegirRol(rol) {
+function elegirRol(rol) {
   state.rol = rol;
   window.localStorage.setItem('cv_rol', rol);
   document.getElementById('pantallaBienvenida').style.display = 'none';
-  state.section = rol === 'cuidador' ? 'panel' : 'inicio';
-  render();
-
+  
   obtenerOCrearUsuario(rol).then(u => {
     if (!u) { showToast('❌ No se pudo registrar'); return; }
     localStorage.setItem('cv_user_id', u.id);
     state.userId = u.id;
-    if (rol === 'adulto' && u.codigo_vinculacion) {
-      openCodigoVinculacion(u.codigo_vinculacion);
-    }
-    if (rol === 'cuidador' && !u.usuario_vinculado_id) {
-      openVinculacion();
-    }
-    if (rol === 'cuidador') {
+    
+    if (rol === 'adulto') {
+      // Verificar si ya dio permisos
+      verificarPermisos().then(tienePermisos => {
+        if (tienePermisos) {
+          // Ya dio permisos, ir directo
+          state.section = 'inicio';
+          render();
+          if (u.codigo_vinculacion) openCodigoVinculacion(u.codigo_vinculacion);
+          cargarMedicacion();
+          cargarCheckinDeHoy();
+        } else {
+          // Mostrar pantalla de permisos
+          document.getElementById('pantallaPermisos').style.display = 'flex';
+          setupTogglePermisos();
+        }
+      });
+    } else {
+      state.section = 'panel';
+      render();
+      if (!u.usuario_vinculado_id) openVinculacion();
       state.adultoId = u.usuario_vinculado_id || null;
       if (state.adultoId) { cargarEstadoAdulto(); iniciarRadarSOS(); }
-    } else {
-      cargarMedicacion();
-      cargarCheckinDeHoy();
     }
   });
 }
 
-    function irAlInicio() { state.section = 'inicio'; render(); }
-    function resetRole() {
-      window.localStorage.removeItem('cv_rol');
-      state.rol = '';
-      document.getElementById('pantallaBienvenida').style.display = 'flex';
-      app.innerHTML = '';
-    }
-    function setSection(s) { state.section = s; render(); }
+function setupTogglePermisos() {
+  document.querySelectorAll('.toggle-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      const permiso = this.dataset.permiso;
+      const valor = this.dataset.valor === 'true';
+      const container = this.parentElement;
+      container.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      state.permisos[permiso] = valor;
+    });
+  });
+}
 
-    function header() {
+async function guardarPermisos() {
+  try {
+    const res = await fetch(SUPABASE_URL + '/rest/v1/consentimientos_circulo', {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify({
+        user_id: state.userId,
+        ubicacion: state.permisos.ubicacion,
+        alertas: state.permisos.alertas,
+        medicacion: state.permisos.medicacion,
+        cuidadores: state.permisos.cuidadores
+      })
+    });
+    
+    if (res.ok) {
+      document.getElementById('pantallaPermisos').style.display = 'none';
+      state.section = 'inicio';
+      render();
+      if (state.codigoVinculacion) openCodigoVinculacion(state.codigoVinculacion);
+      cargarMedicacion();
+      cargarCheckinDeHoy();
+      showToast('✅ Permisos guardados');
+    } else {
+      showToast('⚠️ Error al guardar permisos');
+    }
+  } catch (e) {
+    showToast('❌ ' + e.message);
+  }
+}
+
+async function verificarPermisos() {
+  try {
+    const res = await fetch(SUPABASE_URL + '/rest/v1/consentimientos_circulo?select=*&user_id=eq.' + state.userId + '&limit=1', {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY }
+    });
+    const data = await res.json();
+    if (data && data.length > 0) {
+      state.permisos = {
+        ubicacion: data[0].ubicacion,
+        alertas: data[0].alertas,
+        medicacion: data[0].medicacion,
+        cuidadores: data[0].cuidadores
+      };
+      return true;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function actualizarPermisos() {
+  try {
+    await fetch(SUPABASE_URL + '/rest/v1/consentimientos_circulo?user_id=eq.' + state.userId, {
+      method: 'PATCH',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify({
+        ubicacion: state.permisos.ubicacion,
+        alertas: state.permisos.alertas,
+        medicacion: state.permisos.medicacion,
+        cuidadores: state.permisos.cuidadores,
+        fecha_modificacion: new Date().toISOString()
+      })
+    });
+    showToast('✅ Permisos actualizados');
+  } catch (e) {
+    showToast('❌ Error al actualizar');
+  }
+}
+
+function irAlInicio() { state.section = 'inicio'; render(); }
+function resetRole() {
+  window.localStorage.removeItem('cv_rol');
+  state.rol = '';
+  document.getElementById('pantallaBienvenida').style.display = 'flex';
+  app.innerHTML = '';
+}
+function setSection(s) { state.section = s; render(); }
+
+function header() {
   const online = navigator.onLine;
   return `<header class="topbar"><div class="topbar-inner">
     <div class="brand"><div class="brand-mark" style="background:transparent;display:grid;place-items:center;padding:0;">
@@ -357,10 +537,10 @@ if (!deviceId) {
   </div></header>`;
 }
 
-    function navigation() {
-      const items = [['inicio','⌂','Inicio'],['salud','♡','Salud'],['seguridad','⌖','Seguridad'],['mas','＋','Más']];
-      return `<nav class="tabbar">${items.map(([id,i,l])=>`<button class="tab ${state.section===id?'active':''}" data-section="${id}">${i} ${l}</button>`).join('')}</nav>`;
-    }
+function navigation() {
+  const items = [['inicio','⌂','Inicio'],['salud','♡','Salud'],['seguridad','⌖','Seguridad'],['mas','＋','Más']];
+  return `<nav class="tabbar">${items.map(([id,i,l])=>`<button class="tab ${state.section===id?'active':''}" data-section="${id}">${i} ${l}</button>`).join('')}</nav>`;
+}
 
 function fechaHoraActual() {
   const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -394,29 +574,29 @@ function heroAdulto() {
   </div>`;
 }
 
-    function sosCard() {
-      return `<section class="card sos-card">
-        <p class="eyebrow" style="color:#ffd2cf;">ayuda inmediata</p>
-        <h2>¿Necesitás ayuda?</h2>
-        <p>Mantené la calma. Al tocar SOS avisaremos a tu contacto de confianza y compartiremos tu ubicación.</p>
-        <button class="sos-button" data-action="sos">🆘 SOS · Mantener 3 seg</button>
-      </section>`;
-    }
+function sosCard() {
+  return `<section class="card sos-card">
+    <p class="eyebrow" style="color:#ffd2cf;">ayuda inmediata</p>
+    <h2>¿Necesitás ayuda?</h2>
+    <p>Mantené la calma. Al tocar SOS avisaremos a tu contacto de confianza y compartiremos tu ubicación.</p>
+    <button class="sos-button" data-action="sos">🆘 SOS · Mantener 3 seg</button>
+  </section>`;
+}
 
-    function quickActions() {
-      return `<div class="quick-actions">
-        <button class="action-btn soft-blue" data-action="share">📍 ${compartirActivado() ? 'Compartiendo' : 'Compartir ubicación'}</button>
-        <button class="action-btn soft-mint" data-action="arrived">🏠 Llegué bien</button>
-        <button class="action-btn soft-amber" data-section="salud">💊 Ver medicación</button>
-        <button class="action-btn" data-section="seguridad">🗺️ Abrir mapa</button>
-      </div>`;
-    }
+function quickActions() {
+  return `<div class="quick-actions">
+    <button class="action-btn soft-blue" data-action="compartir-ubicacion">📍 Compartir ubicación</button>
+    <button class="action-btn soft-mint" data-action="arrived">🏠 Llegué bien</button>
+    <button class="action-btn soft-amber" data-section="salud">💊 Ver medicación</button>
+    <button class="action-btn" data-section="seguridad">🗺️ Abrir mapa</button>
+  </div>`;
+}
 
-    function slideConsejos() {
-      return `<div class="slide-consejos" id="slideConsejos">💡 Mantené presionado el botón de emergencia por 3 segundos.</div>`;
-    }
+function slideConsejos() {
+  return `<div class="slide-consejos" id="slideConsejos">💡 Mantené presionado el botón de emergencia por 3 segundos.</div>`;
+}
 
-    function medicationCard() {
+function medicationCard() {
   const taken = state.medications.filter(m => m.taken).length;
   return `<section class="card">
     <div class="card-header"><div><p class="eyebrow">salud de hoy</p><h2>Medicaciones</h2><p>${taken} de ${state.medications.length} registradas</p></div><div class="icon-bubble mint">💊</div></div>
@@ -449,12 +629,12 @@ function enviarNotificacion(titulo, cuerpo) {
   }).catch(() => { showToast('🔔 ' + titulo + ' · ' + cuerpo); });
 }
 
-// ===== AYUDANTES: distancia + geocoding =====
 function calcularDistancia(lat1, lon1, lat2, lon2){
   const R=6371000, dLa=(lat2-lat1)*Math.PI/180, dLo=(lon2-lon1)*Math.PI/180;
   const x=Math.sin(dLa/2)**2+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLo/2)**2;
   return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
 }
+
 async function obtenerDireccion(lat,lon){
   try{
     const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=18&accept-language=es`);
@@ -464,11 +644,8 @@ async function obtenerDireccion(lat,lon){
   }catch(e){ return null; }
 }
 
-// ===== UBICACIÓN REAL (adulto comparte con consentimiento) =====
-function compartirActivado() { return localStorage.getItem('cv_compartir') === 'true'; }
-
 async function subirUbicacionCirculo() {
-  if (!state.userId || !compartirActivado() || !navigator.geolocation) return;
+  if (!state.userId || !state.permisos.ubicacion || !navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(async pos => {
     state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
     try {
@@ -481,8 +658,8 @@ async function subirUbicacionCirculo() {
   }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
 }
 
-// ===== MOTOR: revisar tomas vencidas al abrir =====
 function revisarTomasVencidas() {
+  if (!state.permisos.medicacion) return;
   const ahoraMin = new Date().getHours() * 60 + new Date().getMinutes();
   state.medications.forEach(m => {
     if (m.taken) return;
@@ -493,7 +670,6 @@ function revisarTomasVencidas() {
   });
 }
 
-// ===== CHECK-IN REAL =====
 async function cargarCheckinDeHoy() {
   if (!state.userId) return;
   const hoy = new Date().toISOString().split('T')[0];
@@ -519,7 +695,6 @@ async function registrarCheckin() {
   } catch (e) { showToast('❌ ' + e.message); }
 }
 
-// ===== ESTADO DEL ADULTO (cuidador lee todo real) =====
 async function cargarEstadoAdulto() {
   if (!state.adultoId) return;
   const hoy = new Date().toISOString().split('T')[0];
@@ -554,6 +729,7 @@ async function cargarEstadoAdulto() {
 
 async function cargarMedicacion() {
   if (!state.userId) { showToast('⚠️ No hay usuario registrado'); return; }
+  if (!state.permisos.medicacion) { state.medications = []; render(); return; }
   const hoy = new Date().toISOString().split('T')[0];
   try {
     const resPlan = await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
@@ -577,6 +753,7 @@ async function cargarMedicacion() {
 }
 
 function programarRecordatorios() {
+  if (!state.permisos.alertas) return;
   pedirPermisoNotificaciones();
   const ahoraMin = new Date().getHours() * 60 + new Date().getMinutes();
   state.medications.forEach(m => {
@@ -593,296 +770,365 @@ function programarRecordatorios() {
   }
 }
 
-    function checkinCard() {
-      return `<section class="card checkin-card">
-        <div class="mini-status"><span class="dot"></span>${state.checkin?'Check-in enviado hoy':'Check-in pendiente para esta noche'}</div>
-        <div class="card-header"><div><h2>¿Cómo estás hoy?</h2><p>Un toque alcanza para avisarle a tu familia que estás bien.</p></div><div class="icon-bubble amber">💚</div></div>
-        <button class="action-btn ${state.checkin?'soft-mint':'primary'}" data-action="checkin">${state.checkin?'✅ Ya avisaste que estás bien':'Estoy bien'}</button>
-      </section>`;
-    }
+function checkinCard() {
+  return `<section class="card checkin-card">
+    <div class="mini-status"><span class="dot"></span>${state.checkin?'Check-in enviado hoy':'Check-in pendiente para esta noche'}</div>
+    <div class="card-header"><div><h2>¿Cómo estás hoy?</h2><p>Un toque alcanza para avisarle a tu familia que estás bien.</p></div><div class="icon-bubble amber">💚</div></div>
+    <button class="action-btn ${state.checkin?'soft-mint':'primary'}" data-action="checkin">${state.checkin?'✅ Ya avisaste que estás bien':'Estoy bien'}</button>
+  </section>`;
+}
 
-    function homeView() {
-      return `<div class="tab-panel active">
-        ${heroAdulto()}
-        <div class="grid">${sosCard()}${quickActions()}</div>
-        <div class="grid grid-2" style="margin-top:16px;">${medicationCard()}${checkinCard()}</div>
-        ${slideConsejos()}
-      </div>`;
-    }
+function homeView() {
+  return `<div class="tab-panel active">
+    ${heroAdulto()}
+    <div class="grid">${sosCard()}${quickActions()}</div>
+    <div class="grid grid-2" style="margin-top:16px;">${medicationCard()}${checkinCard()}</div>
+    ${slideConsejos()}
+  </div>`;
+}
 
-    function healthView() {
-      return `<div class="tab-panel active">
-        <div class="hero"><div><p class="eyebrow">módulo salud</p><h1>Tu bienestar, paso a paso.</h1><p class="lead">Todo lo que necesitás para cuidar tu rutina y compartirla con tu familia.</p></div><div class="hero-actions"><button class="action-btn small soft-blue" data-action="medical">📋 Ficha médica</button></div></div>
-        <div class="grid grid-2">${medicationCard()}
-        <section class="card">
-          <div class="card-header"><div><p class="eyebrow">resumen</p><h2>Hábitos que ayudan</h2><p>Pequeños recordatorios, grandes diferencias.</p></div><div class="icon-bubble blue">🌿</div></div>
-          <div class="task-row"><div class="row-left"><div class="row-icon">💧</div><div><div class="row-title">Agua</div><div class="row-sub">5 de 8 vasos · vas muy bien</div></div></div><strong style="color:var(--blue);">62%</strong></div>
-          <div class="progress"><span style="width:62%;background:var(--blue)"></span></div>
-          <div class="task-row"><div class="row-left"><div class="row-icon">🩺</div><div><div class="row-title">Presión</div><div class="row-sub">Último registro · 12/8</div></div></div><strong style="color:#4a9a76;">Normal</strong></div>
-          <button class="action-btn soft-mint" style="margin-top:15px" data-action="mood">🙂 Contar cómo me siento</button>
-        </section></div>
-      </div>`;
-    }
+function healthView() {
+  return `<div class="tab-panel active">
+    <div class="hero"><div><p class="eyebrow">módulo salud</p><h1>Tu bienestar, paso a paso.</h1><p class="lead">Todo lo que necesitás para cuidar tu rutina y compartirla con tu familia.</p></div><div class="hero-actions"><button class="action-btn small soft-blue" data-action="medical">📋 Ficha médica</button></div></div>
+    <div class="grid grid-2">${medicationCard()}
+    <section class="card">
+      <div class="card-header"><div><p class="eyebrow">resumen</p><h2>Hábitos que ayudan</h2><p>Pequeños recordatorios, grandes diferencias.</p></div><div class="icon-bubble blue">🌿</div></div>
+      <div class="task-row"><div class="row-left"><div class="row-icon">💧</div><div><div class="row-title">Agua</div><div class="row-sub">5 de 8 vasos · vas muy bien</div></div></div><strong style="color:var(--blue);">62%</strong></div>
+      <div class="progress"><span style="width:62%;background:var(--blue)"></span></div>
+      <div class="task-row"><div class="row-left"><div class="row-icon">🩺</div><div><div class="row-title">Presión</div><div class="row-sub">Último registro · 12/8</div></div></div><strong style="color:#4a9a76;">Normal</strong></div>
+      <button class="action-btn soft-mint" style="margin-top:15px" data-action="mood">🙂 Contar cómo me siento</button>
+    </section></div>
+  </div>`;
+}
 
-    function securityView() {
-      return `<div class="tab-panel active">
-        <div class="hero"><div><p class="eyebrow">módulo seguridad</p><h1>Salí tranquila, volvés acompañada.</h1><p class="lead">Tu ubicación y tus zonas seguras están bajo tu control.</p></div><div class="hero-actions"><span class="pill"><span class="dot"></span> GPS activo</span></div></div>
-        <div class="security-top">
-          <section class="card">
-            <div class="card-header"><div><p class="eyebrow">ubicación en vivo</p><h2>Estás cerca de casa</h2><p>Actualizado hace menos de 1 minuto</p></div><div class="icon-bubble blue">⌖</div></div>
-            <div id="mapaReal"></div>
-            <div class="voz-input">
-              <input type="text" id="vozInput" placeholder="Ej: farmacia, banco, plaza..." />
-              <button class="voz-btn" id="vozBtn" data-action="voz">🎙️</button>
-            </div>
-            <div class="map-legend">
-              <span class="legend-item"><i class="legend-swatch green"></i> Casa</span>
-              <span class="legend-item"><i class="legend-swatch red"></i> Vos ahora</span>
-              <span class="legend-item"><i class="legend-swatch yellow"></i> Zona segura</span>
-            </div>
-            <div class="quick-actions" style="margin-top:15px;grid-template-columns:repeat(2,minmax(0,1fr));">
-              <button class="action-btn soft-blue" data-action="share">📍 ${compartirActivado() ? 'Compartiendo' : 'Compartir'}</button>
-              <button class="action-btn soft-mint" data-action="arrived">🏠 Llegué bien</button>
-            </div>
-          </section>
-          <section class="card location-status">
-            <div><span class="location-badge"><span class="dot" style="background:var(--lime);box-shadow:none"></span> Protección activa</span>
-            <h2 style="margin-top:20px">Tus zonas seguras</h2>
-            <p>Si salís de una zona, tu cuidador recibe un aviso. La app espera varias lecturas para evitar falsas alarmas.</p></div>
-            <button class="action-btn" style="background:white;color:var(--teal-deep);border:0" data-action="geofence">⚙ Ver cómo funciona</button>
-          </section>
+function securityView() {
+  return `<div class="tab-panel active">
+    <div class="hero"><div><p class="eyebrow">módulo seguridad</p><h1>Salí tranquila, volvés acompañada.</h1><p class="lead">Tu ubicación y tus zonas seguras están bajo tu control.</p></div><div class="hero-actions"><span class="pill"><span class="dot"></span> GPS activo</span></div></div>
+    <div class="security-top">
+      <section class="card">
+        <div class="card-header"><div><p class="eyebrow">ubicación en vivo</p><h2>Estás cerca de casa</h2><p>Actualizado hace menos de 1 minuto</p></div><div class="icon-bubble blue">⌖</div></div>
+        <div id="mapaReal"></div>
+        <div class="voz-input">
+          <input type="text" id="vozInput" placeholder="Ej: farmacia, banco, plaza..." />
+          <button class="voz-btn" id="vozBtn" data-action="voz">🎙️</button>
         </div>
-        <section class="card" style="margin-top:16px">
-          <div class="card-header"><div><p class="eyebrow">geocercas</p><h2>Mis lugares de confianza</h2><p>Podés activar o pausar una zona cuando quieras.</p></div><div class="icon-bubble mint">🏡</div></div>
-          <div class="zone-list">${[['casa','Casa de Amelia','A 80 m de vos','🏡'],['plaza','Plaza del barrio','A 420 m de vos','🌳'],['farmacia','Farmacia San José','A 650 m de vos','💊']].map(([id,name,d,ic])=>`<div class="zone-row"><div class="zone-name"><span>${ic}</span><div>${name}<div class="row-sub">${d}</div></div></div><button class="switch ${state.zones[id]?'on':''}" data-zone="${id}" role="switch"><i></i></button></div>`).join('')}</div>
-        </section>
-      </div>`;
-    }
-
-    function moreView() {
-      return `<div class="tab-panel active">
-        <div class="hero"><div><p class="eyebrow">más herramientas</p><h1>Todo en un solo lugar.</h1><p class="lead">Estas funciones quedan disponibles cuando las necesitás.</p></div></div>
-        <div class="grid grid-3">
-          <button class="card tight" style="text-align:left" data-action="ajustes"><div class="icon-bubble mint">⚙</div><h3>Ajustes</h3><p class="row-sub">Modo reloj, vínculo, ficha.</p></button>
-          <button class="card tight" style="text-align:left" data-action="celebraciones"><div class="icon-bubble amber">🎉</div><h3>Celebraciones</h3><p class="row-sub">Cumpleaños y fechas importantes.</p></button>
-          <button class="card tight" style="text-align:left" data-action="change-role"><div class="icon-bubble amber">👥</div><h3>Cambiar perfil</h3><p class="row-sub">Adulto o cuidador.</p></button>
+        <div class="map-legend">
+          <span class="legend-item"><i class="legend-swatch green"></i> Casa</span>
+          <span class="legend-item"><i class="legend-swatch red"></i> Vos ahora</span>
+          <span class="legend-item"><i class="legend-swatch yellow"></i> Zona segura</span>
         </div>
-      </div>`;
-    }
-
-    function adultView() {
-      const views = { inicio: homeView, salud: healthView, seguridad: securityView, mas: moreView };
-      const content = (views[state.section] || homeView)();
-      return `${header()}<main class="page ${state.section==='inicio'?'home-page':''}">${state.section==='inicio'?'':navigation()}${content}</main>`;
-    }
-
-    function caregiverView() {
-      const ea = state.estadoAdulto || {};
-      const nombreAd = ea.nombre || 'Amelia';
-      const total = (ea.total != null) ? ea.total : 3;
-      const hechas = (ea.hechas != null) ? ea.hechas : 2;
-      const ckHecho = ea.checkinHecho || false;
-      const ckHora = ea.checkinHora || '20:00';
-      const iniciales = nombreAd.trim().split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase();
-      const pendientes = total - hechas;
-      return `${header()}<main class="page">
-        <div class="caregiver-franja">
-          <div class="avatar">${iniciales}</div>
-          <div class="texto">
-            <p class="eyebrow">panel de cuidado</p>
-            <strong>Hola, Daniel.</strong>
-            <small>Así está ${nombreAd} ahora · hace ${ea.haceMin ?? '?'} min</small>
-          </div>
-          <div class="estado">${ckHecho ? '● Todo en orden' : '● Check-in pendiente'}</div>
+        <div class="quick-actions" style="margin-top:15px;grid-template-columns:repeat(2,minmax(0,1fr));">
+          <button class="action-btn soft-mint" data-action="arrived">🏠 Llegué bien</button>
         </div>
-        <div class="grid grid-3" style="margin-bottom:16px">
-          <section class="card kpi"><div class="kpi-label">MEDICACIÓN</div><div class="kpi-value">${hechas}/${total}</div><div class="kpi-note">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Todas registradas'}</div></section>
-          <section class="card kpi"><div class="kpi-label">UBICACIÓN</div><div class="kpi-value">${ea.lat != null ? '📍' : '—'}</div><div class="kpi-note">${ea.lat != null ? (ea.haceMin ?? 0)+' min · '+(ea.dir ? ea.dir.split(',')[0] : 'vista') : 'Sin compartir'}</div></section>
-          <section class="card kpi"><div class="kpi-label">CHECK-IN</div><div class="kpi-value">${ckHecho ? '✔' : '—'}</div><div class="kpi-note">${ckHecho ? ('Hecho a las '+ckHora) : 'Pendiente hoy'}</div></section>
+      </section>
+      <section class="card location-status">
+        <div><span class="location-badge"><span class="dot" style="background:var(--lime);box-shadow:none"></span> Protección activa</span>
+        <h2 style="margin-top:20px">Tus zonas seguras</h2>
+        <p>Si salís de una zona, tu cuidador recibe un aviso. La app espera varias lecturas para evitar falsas alarmas.</p></div>
+        <button class="action-btn" style="background:white;color:var(--teal-deep);border:0" data-action="geofence">⚙ Ver cómo funciona</button>
+      </section>
+    </div>
+    <section class="card" style="margin-top:16px">
+      <div class="card-header"><div><p class="eyebrow">geocercas</p><h2>Mis lugares de confianza</h2><p>Podés activar o pausar una zona cuando quieras.</p></div><div class="icon-bubble mint">🏡</div></div>
+      <div class="zone-list">${[['casa','Casa de Amelia','A 80 m de vos','🏡'],['plaza','Plaza del barrio','A 420 m de vos','🌳'],['farmacia','Farmacia San José','A 650 m de vos','💊']].map(([id,name,d,ic])=>`<div class="zone-row"><div class="zone-name"><span>${ic}</span><div>${name}<div class="row-sub">${d}</div></div></div><button class="switch ${state.zones[id]?'on':''}" data-zone="${id}" role="switch"><i></i></button></div>`).join('')}</div>
+    </section>
+  </div>`;
+}
+
+function moreView() {
+  return `<div class="tab-panel active">
+    <div class="hero"><div><p class="eyebrow">más herramientas</p><h1>Todo en un solo lugar.</h1><p class="lead">Estas funciones quedan disponibles cuando las necesitás.</p></div></div>
+    <div class="grid grid-3">
+      <button class="card tight" style="text-align:left" data-action="ajustes"><div class="icon-bubble mint">⚙</div><h3>Ajustes</h3><p class="row-sub">Modo reloj, vínculo, ficha.</p></button>
+      <button class="card tight" style="text-align:left" data-action="celebraciones"><div class="icon-bubble amber">🎉</div><h3>Celebraciones</h3><p class="row-sub">Cumpleaños y fechas importantes.</p></button>
+      <button class="card tight" style="text-align:left" data-action="change-role"><div class="icon-bubble amber">👥</div><h3>Cambiar perfil</h3><p class="row-sub">Adulto o cuidador.</p></button>
+    </div>
+  </div>`;
+}
+
+function adultView() {
+  const views = { inicio: homeView, salud: healthView, seguridad: securityView, mas: moreView };
+  const content = (views[state.section] || homeView)();
+  return `${header()}<main class="page ${state.section==='inicio'?'home-page':''}">${state.section==='inicio'?'':navigation()}${content}</main>`;
+}
+
+function caregiverView() {
+  const ea = state.estadoAdulto || {};
+  const nombreAd = ea.nombre || 'Amelia';
+  const total = (ea.total != null) ? ea.total : 3;
+  const hechas = (ea.hechas != null) ? ea.hechas : 2;
+  const ckHecho = ea.checkinHecho || false;
+  const ckHora = ea.checkinHora || '20:00';
+  const iniciales = nombreAd.trim().split(' ').map(p=>p[0]).join('').slice(0,2).toUpperCase();
+  const pendientes = total - hechas;
+  return `${header()}<main class="page">
+    <div class="caregiver-franja">
+      <div class="avatar">${iniciales}</div>
+      <div class="texto">
+        <p class="eyebrow">panel de cuidado</p>
+        <strong>Hola, Daniel.</strong>
+        <small>Así está ${nombreAd} ahora · hace ${ea.haceMin ?? '?'} min</small>
+      </div>
+      <div class="estado">${ckHecho ? '● Todo en orden' : '● Check-in pendiente'}</div>
+    </div>
+    <div class="grid grid-3" style="margin-bottom:16px">
+      <section class="card kpi"><div class="kpi-label">MEDICACIÓN</div><div class="kpi-value">${hechas}/${total}</div><div class="kpi-note">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Todas registradas'}</div></section>
+      <section class="card kpi"><div class="kpi-label">UBICACIÓN</div><div class="kpi-value">${ea.lat != null ? '📍' : '—'}</div><div class="kpi-note">${ea.lat != null ? (ea.haceMin ?? 0)+' min · '+(ea.dir ? ea.dir.split(',')[0] : 'vista') : 'Sin compartir'}</div></section>
+      <section class="card kpi"><div class="kpi-label">CHECK-IN</div><div class="kpi-value">${ckHecho ? '✔' : '—'}</div><div class="kpi-note">${ckHecho ? ('Hecho a las '+ckHora) : 'Pendiente hoy'}</div></section>
+    </div>
+    <div class="grid grid-2">
+      <section class="card">
+        <div class="card-header"><div><p class="eyebrow">estado general</p><h2>${nombreAd} está bien</h2><p>La app combina salud y seguridad en un solo resumen.</p></div><div class="icon-bubble mint">✓</div></div>
+        <div class="care-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Medicación al día'}</div><div class="row-sub">${hechas} de ${total} confirmadas hoy</div></div></div><button class="check-chip" data-action="care-remind">Recordar</button></div>
+        <div class="care-row"><div class="row-left"><div class="row-icon">📍</div><div><div class="row-title">Última ubicación</div><div class="row-sub">${ea.lat != null ? (ea.dir ? ea.dir : 'coordenadas')+' · hace '+(ea.haceMin ?? 0)+' min' : 'Tu familiar no compartió ubicación'}</div></div></div><button class="check-chip done" data-action="ver-mapa-cuidador">Ver mapa</button></div>
+        <div class="care-row"><div class="row-left"><div class="row-icon">💚</div><div><div class="row-title">Check-in de hoy</div><div class="row-sub">${ckHecho ? 'Avisó que está bien a las '+ckHora : 'Todavía no avisó hoy'}</div></div></div><span class="pill">${ckHecho ? 'Hecho' : 'Pendiente'}</span></div>
+      </section>
+      <section class="card">
+        <div class="card-header"><div><p class="eyebrow">ubicación</p><h2>${nombreAd} está en casa</h2><p>Zona segura activa · radio 200 m</p></div><div class="icon-bubble blue">⌖</div></div>
+        <div id="mapaCuidadorChico" style="height:210px;border-radius:17px;overflow:hidden;"></div>
+        <button class="action-btn soft-blue" style="margin-top:13px;width:100%" data-action="ver-mapa-cuidador">🗺️ Ver mapa completo</button>
+      </section>
+    </div>
+    <section class="card" style="margin-top:16px">
+      <div class="card-header"><div><p class="eyebrow">actividad reciente</p><h2>Lo que pasó hoy</h2></div><button class="action-btn small" data-action="care-history">Ver todo</button></div>
+      <div class="timeline">
+        <div class="event-row"><div class="row-left"><div class="row-icon">📱</div><div><div class="row-title">Abrió Círculo Vital</div><div class="row-sub">12:42 · desde su teléfono</div></div></div><span class="pill">Normal</span></div>
+        <div class="event-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">Registró Enalapril</div><div class="row-sub">08:04 · toma confirmada</div></div></div><span class="pill">Salud</span></div>
+        <div class="event-row"><div class="row-left"><div class="row-icon">🏡</div><div><div class="row-title">Entró a Casa de ${nombreAd}</div><div class="row-sub">07:51 · zona segura</div></div></div><span class="pill">Seguridad</span></div>
+      </div>
+    </section>
+    <div class="quick-actions" style="margin-top:16px">
+      <button class="action-btn primary" data-action="call">📞 Llamar a ${nombreAd}</button>
+      <button class="action-btn soft-blue" data-action="care-message">💬 Enviar mensaje</button>
+      <button class="action-btn soft-amber" data-action="care-remind">🔔 Recordar toma</button>
+      <button class="action-btn" data-action="unlink">⚙ Gestionar vínculo</button>
+    </div>
+    <p class="footer-note">Prototipo · medicación, check-in y ubicación son reales desde Supabase.</p>
+  </main>`;
+}
+
+function render() {
+  app.innerHTML = state.rol === 'cuidador' ? caregiverView() : adultView();
+  bindEvents();
+  if (state.section === 'seguridad' && state.rol === 'adulto') setTimeout(initMapa, 100);
+  if (state.rol === 'cuidador') setTimeout(initMapaCuidadorChico, 100);
+  iniciarSlide();
+}
+
+function initMapa() {
+  if (state.mapa) { state.mapa.remove(); state.mapa = null; }
+  const cont = document.getElementById('mapaReal');
+  if (!cont) return;
+  state.mapa = L.map('mapaReal').setView([-34.6037, -58.3816], 16);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(state.mapa);
+  const iconoCasa = L.divIcon({ html: '🏡', className: 'custom-icon', iconSize: [30, 30] });
+  const iconoPersona = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
+  const iconoFarmacia = L.divIcon({ html: '💊', className: 'custom-icon', iconSize: [30, 30] });
+  L.marker([-34.6037, -58.3816], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 Casa');
+  L.marker([-34.6017, -58.3756], { icon: iconoFarmacia }).addTo(state.mapa).bindPopup('💊 Farmacia');
+  state.zonaSegura = L.circle([-34.6037, -58.3816], { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
+      state.mapa.setView([state.currentLat, state.currentLon], 16);
+      state.userMarker = L.marker([state.currentLat, state.currentLon], { icon: iconoPersona }).addTo(state.mapa).bindPopup('📍 Estás aquí').openPopup();
+      state.zonaSegura.setLatLng([state.currentLat, state.currentLon]);
+    }, () => { showToast('No se pudo obtener tu ubicación'); });
+    state.watchId = navigator.geolocation.watchPosition((pos) => {
+      state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
+      if (state.userMarker) state.userMarker.setLatLng([state.currentLat, state.currentLon]);
+    });
+  }
+  setTimeout(() => state.mapa.invalidateSize(), 200);
+}
+
+function pinCuidador() {
+  let pin = localStorage.getItem('cv_pin_cuidador');
+  if (!pin) {
+    const n = prompt('🔒 Creá un PIN de 4 dígitos para ver la ubicación de tu familiar:');
+    if (n && n.length===4 && !isNaN(n)) { localStorage.setItem('cv_pin_cuidador', n); return true; }
+    alert('❌ PIN inválido (4 números).'); return false;
+  }
+  const t = prompt('🔒 Ingresá tu PIN:');
+  if (t === pin) return true;
+  alert('❌ PIN incorrecto.'); return false;
+}
+
+function initMapaCuidadorChico() {
+  const cont = document.getElementById('mapaCuidadorChico'); if (!cont) return;
+  const ea = state.estadoAdulto || {};
+  const centro = (ea.lat != null) ? [ea.lat, ea.lon] : [-34.6037, -58.3816];
+  const mapa = L.map('mapaCuidadorChico', { zoomControl: false }).setView(centro, 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(mapa);
+  const ic = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
+  L.marker(centro, { icon: ic }).addTo(mapa).bindPopup('📍 ' + (ea.nombre || 'Familiar')).openPopup();
+  L.circle(centro, { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, dashArray: '5, 5' }).addTo(mapa);
+  setTimeout(() => mapa.invalidateSize(), 200);
+}
+
+function abrirMapaCuidador() {
+  if (!pinCuidador()) return;
+  const ea = state.estadoAdulto || {};
+  if (ea.lat == null) { showToast('⚠️ Tu familiar aún no compartió ubicación'); return; }
+  modalRoot.innerHTML = `<div class="modal modal-mapa">
+    <div class="modal-mapa-header"><h3>📍 ${ea.nombre || 'Familiar'} · hace ${ea.haceMin ?? '?'} min</h3><button class="modal-mapa-close" data-close-modal>✕</button></div>
+    <div class="modal-mapa-body"><div id="mapaCuidadorModal"></div></div>
+    <div class="modal-mapa-footer"><button class="action-btn soft-mint" data-action="compartir-whatsapp">📱 Compartir por WhatsApp</button></div>
+  </div>`;
+  modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => { if (state.mapaCuidador){state.mapaCuidador.remove();state.mapaCuidador=null;} modalRoot.innerHTML=''; });
+  setTimeout(async () => {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta?select=lat,lon,creado_en&user_id=eq.' + state.adultoId + '&order=creado_en.desc&limit=20', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
+    const pts = r.ok ? (await r.json()).reverse() : [];
+    const coords = pts.length ? pts.map(p=>[p.lat,p.lon]) : [[ea.lat,ea.lon]];
+    state.mapaCuidador = L.map('mapaCuidadorModal').setView(coords[coords.length-1], 16);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(state.mapaCuidador);
+    if (coords.length > 1) L.polyline(coords, { color:'#2563eb', weight:4, opacity:.7 }).addTo(state.mapaCuidador);
+    const icR = L.divIcon({ html: "<div style='background:#d32f2f;width:18px;height:18px;border-radius:50%;border:3px solid #fff;'></div>", iconSize:[18,18], iconAnchor:[9,9] });
+    L.marker(coords[coords.length-1], { icon: icR }).addTo(state.mapaCuidador).bindPopup('🔴 ' + (ea.dir || 'Última ubicación')).openPopup();
+    setTimeout(() => state.mapaCuidador.invalidateSize(), 200);
+  }, 100);
+}
+
+function iniciarVoz() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) { showToast('🎙️ Tu navegador no soporta voz'); return; }
+  const reconocimiento = new SpeechRecognition();
+  reconocimiento.lang = 'es-AR';
+  const btn = document.getElementById('vozBtn');
+  const input = document.getElementById('vozInput');
+  if (!btn || !input) return;
+  btn.classList.add('escuchando'); btn.textContent = '🔴'; reconocimiento.start();
+  showToast('🎙️ Escuchando... decí un lugar');
+  reconocimiento.onresult = (e) => { input.value = e.results[0][0].transcript; btn.classList.remove('escuchando'); btn.textContent = '🎙️'; buscarLugar(input.value); };
+  reconocimiento.onerror = () => { btn.classList.remove('escuchando'); btn.textContent = '🎙️'; showToast('No te entendí, probá de nuevo'); };
+  reconocimiento.onend = () => { btn.classList.remove('escuchando'); btn.textContent = '🎙️'; };
+}
+
+function buscarLugar(texto) {
+  if (!state.mapa) return;
+  fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(texto)}&limit=1&countrycodes=ar`)
+    .then(r => r.json()).then(data => {
+      if (data.length > 0) {
+        const lat = parseFloat(data[0].lat), lon = parseFloat(data[0].lon);
+        state.mapa.setView([lat, lon], 16);
+        const icono = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
+        L.marker([lat, lon], { icon: icono }).addTo(state.mapa).bindPopup(`📍 ${data[0].display_name}`).openPopup();
+        showToast(`📍 ${data[0].display_name.split(',')[0]}`);
+      } else { showToast(`No encontré "${texto}"`); }
+    }).catch(() => showToast('Error de conexión'));
+}
+
+const consejos = ["💡 Mantené presionado el botón de emergencia por 3 segundos.","💧 Un vasito de agua cada tanto mantiene la cabeza fresca.","🚶 Caminar 20 minutos al día mejora tu salud y tu ánimo.","📱 Visitá nuestras apps: circulovital.com.ar","🤗 Un abrazo a tiempo vale más que mil palabras."];
+let idxConsejo = 0;
+function iniciarSlide() {
+  const slide = document.getElementById('slideConsejos'); if (!slide) return;
+  setInterval(() => { idxConsejo = (idxConsejo + 1) % consejos.length; slide.textContent = consejos[idxConsejo]; }, 12000);
+}
+
+function openInfo(title, body) {
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal"><div class="modal-icon" style="background:var(--mint)">💡</div><h2>${title}</h2><p>${body}</p><div class="modal-actions"><button class="action-btn primary" data-close-modal>Entendido</button></div></div></div>`;
+  modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
+}
+
+function openMedical() {
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal"><div class="modal-icon" style="background:var(--blue-soft)">📋</div><p class="eyebrow">ficha médica</p><h2>Información importante</h2><div class="medical-data"><div><span>Persona</span><strong>Amelia</strong></div><div><span>Grupo sanguíneo</span><strong>O positivo</strong></div><div><span>Contacto de confianza</span><strong>Daniel · hijo</strong></div><div><span>Alergias</span><strong>Ninguna registrada</strong></div></div><p>Esta ficha es demostrativa. En la versión final se podrá editar.</p><div class="modal-actions"><button class="action-btn primary" data-close-modal>Entendido</button></div></div></div>`;
+  modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
+}
+
+function openAjustes() {
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="text-align:left">
+    <div class="modal-icon" style="background:var(--mint)">⚙</div>
+    <h2 style="text-align:center">Ajustes</h2>
+    <p style="text-align:center">Configurá tu experiencia</p>
+    <div style="display:grid;gap:10px;margin-top:16px">
+      <button class="action-btn" data-accion-ajuste="permisos" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">📋</span><div><div style="font-weight:700">Mis permisos</div><div style="font-size:11px;color:var(--muted);font-weight:400">Revisar y cambiar permisos</div></div></button>
+      <button class="action-btn" data-accion-ajuste="medicacion" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">💊</span><div><div style="font-weight:700">Mi medicación</div><div style="font-size:11px;color:var(--muted);font-weight:400">Cargá y editá tus pastillas</div></div></button>
+      <button class="action-btn" data-accion-ajuste="reloj" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">⏰</span><div><div style="font-weight:700">Modo reloj</div><div style="font-size:11px;color:var(--muted);font-weight:400">Pantalla grande para la noche</div></div></button>
+      <button class="action-btn" data-accion-ajuste="vinculo" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">👥</span><div><div style="font-weight:700">Gestionar vínculo</div><div style="font-size:11px;color:var(--muted);font-weight:400">${state.rol === 'adulto' ? 'Código: ' + (state.codigoVinculacion || '...') : 'Conectarse con el adulto'}</div></div></button>
+      <button class="action-btn" data-accion-ajuste="ficha" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">📋</span><div><div style="font-weight:700">Editar ficha médica</div><div style="font-size:11px;color:var(--muted);font-weight:400">Datos importantes de salud</div></div></button>
+      <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">🔔</span><div><div style="font-weight:700">Activar notificaciones</div><div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div></div></button>
+    </div>
+    <div class="modal-actions"><button class="action-btn" data-close-modal style="margin-top:16px">Cerrar</button></div>
+  </div></div>`;
+  modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
+  modalRoot.querySelectorAll('[data-accion-ajuste]').forEach(b => b.addEventListener('click', () => {
+    const accion = b.dataset.accionAjuste;
+    if (accion === 'permisos') { modalRoot.innerHTML = ''; openPermisos(); }
+    if (type === 'compartir-ubicacion') { compartirUbicacionWhatsApp(); }
+    if (accion === 'reloj') openInfo('Modo reloj', 'En la versión final, esta opción mostrará un reloj grande con la hora y la fecha, ideal para consultar de noche sin forzar la vista.');
+    if (accion === 'medicacion') { modalRoot.innerHTML = ''; openMiMedicacion(); }
+    if (accion === 'notificaciones') { pedirPermisoNotificaciones().then(ok => { if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ No se pudieron activar'); } }); }
+    if (accion === 'vinculo') { if (state.rol === 'adulto') { obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo)); } else { openVinculacion(); } }
+    if (accion === 'ficha') { modalRoot.innerHTML = ''; openMedical(); }
+  }));
+}
+
+function openPermisos() {
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="text-align:left">
+    <div class="modal-icon" style="background:var(--mint)">📋</div>
+    <h2 style="text-align:center">Mis permisos</h2>
+    <p style="text-align:center;color:var(--muted);font-size:13px;">Vos decidís qué compartís. Podés cambiarlo cuando quieras.</p>
+    <div style="display:grid;gap:12px;margin-top:16px">
+      <div style="background:var(--paper);padding:12px;border-radius:12px;">
+        <div style="font-weight:700;margin-bottom:8px;">📍 Ubicación</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Tu familiar podrá ver dónde estás en caso de emergencia.</div>
+        <div style="display:flex;gap:8px;">
+          <button class="action-btn ${state.permisos.ubicacion?'soft-mint':''}" onclick="cambiarPermiso('ubicacion',true)" style="flex:1;">✅ Activado</button>
+          <button class="action-btn ${!state.permisos.ubicacion?'soft-mint':''}" onclick="cambiarPermiso('ubicacion',false)" style="flex:1;">❌ Desactivado</button>
         </div>
-        <div class="grid grid-2">
-          <section class="card">
-            <div class="card-header"><div><p class="eyebrow">estado general</p><h2>${nombreAd} está bien</h2><p>La app combina salud y seguridad en un solo resumen.</p></div><div class="icon-bubble mint">✓</div></div>
-            <div class="care-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">${pendientes>0 ? pendientes+' toma'+(pendientes>1?'s':'')+' pendiente'+(pendientes>1?'s':'') : 'Medicación al día'}</div><div class="row-sub">${hechas} de ${total} confirmadas hoy</div></div></div><button class="check-chip" data-action="care-remind">Recordar</button></div>
-            <div class="care-row"><div class="row-left"><div class="row-icon">📍</div><div><div class="row-title">Última ubicación</div><div class="row-sub">${ea.lat != null ? (ea.dir ? ea.dir : 'coordenadas')+' · hace '+(ea.haceMin ?? 0)+' min' : 'Tu familiar no compartió ubicación'}</div></div></div><button class="check-chip done" data-action="ver-mapa-cuidador">Ver mapa</button></div>
-            <div class="care-row"><div class="row-left"><div class="row-icon">💚</div><div><div class="row-title">Check-in de hoy</div><div class="row-sub">${ckHecho ? 'Avisó que está bien a las '+ckHora : 'Todavía no avisó hoy'}</div></div></div><span class="pill">${ckHecho ? 'Hecho' : 'Pendiente'}</span></div>
-          </section>
-          <section class="card">
-            <div class="card-header"><div><p class="eyebrow">ubicación</p><h2>${nombreAd} está en casa</h2><p>Zona segura activa · radio 200 m</p></div><div class="icon-bubble blue">⌖</div></div>
-            <div id="mapaCuidadorChico" style="height:210px;border-radius:17px;overflow:hidden;"></div>
-            <button class="action-btn soft-blue" style="margin-top:13px;width:100%" data-action="ver-mapa-cuidador">🗺️ Ver mapa completo</button>
-          </section>
+      </div>
+      <div style="background:var(--paper);padding:12px;border-radius:12px;">
+        <div style="font-weight:700;margin-bottom:8px;">🚨 Alertas de emergencia</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Avisamos a tu familiar si tocás SOS o hay riesgo.</div>
+        <div style="display:flex;gap:8px;">
+          <button class="action-btn ${state.permisos.alertas?'soft-mint':''}" onclick="cambiarPermiso('alertas',true)" style="flex:1;">✅ Activado</button>
+          <button class="action-btn ${!state.permisos.alertas?'soft-mint':''}" onclick="cambiarPermiso('alertas',false)" style="flex:1;">❌ Desactivado</button>
         </div>
-        <section class="card" style="margin-top:16px">
-          <div class="card-header"><div><p class="eyebrow">actividad reciente</p><h2>Lo que pasó hoy</h2></div><button class="action-btn small" data-action="care-history">Ver todo</button></div>
-          <div class="timeline">
-            <div class="event-row"><div class="row-left"><div class="row-icon">📱</div><div><div class="row-title">Abrió Círculo Vital</div><div class="row-sub">12:42 · desde su teléfono</div></div></div><span class="pill">Normal</span></div>
-            <div class="event-row"><div class="row-left"><div class="row-icon">💊</div><div><div class="row-title">Registró Enalapril</div><div class="row-sub">08:04 · toma confirmada</div></div></div><span class="pill">Salud</span></div>
-            <div class="event-row"><div class="row-left"><div class="row-icon">🏡</div><div><div class="row-title">Entró a Casa de ${nombreAd}</div><div class="row-sub">07:51 · zona segura</div></div></div><span class="pill">Seguridad</span></div>
-          </div>
-        </section>
-        <div class="quick-actions" style="margin-top:16px">
-          <button class="action-btn primary" data-action="call">📞 Llamar a ${nombreAd}</button>
-          <button class="action-btn soft-blue" data-action="care-message">💬 Enviar mensaje</button>
-          <button class="action-btn soft-amber" data-action="care-remind">🔔 Recordar toma</button>
-          <button class="action-btn" data-action="unlink">⚙ Gestionar vínculo</button>
+      </div>
+      <div style="background:var(--paper);padding:12px;border-radius:12px;">
+        <div style="font-weight:700;margin-bottom:8px;">💊 Medicación y salud</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Tu familiar verá tus tomas y controles de salud.</div>
+        <div style="display:flex;gap:8px;">
+          <button class="action-btn ${state.permisos.medicacion?'soft-mint':''}" onclick="cambiarPermiso('medicacion',true)" style="flex:1;">✅ Activado</button>
+          <button class="action-btn ${!state.permisos.medicacion?'soft-mint':''}" onclick="cambiarPermiso('medicacion',false)" style="flex:1;">❌ Desactivado</button>
         </div>
-        <p class="footer-note">Prototipo · medicación, check-in y ubicación son reales desde Supabase.</p>
-      </main>`;
-    }
-
-    function render() {
-      app.innerHTML = state.rol === 'cuidador' ? caregiverView() : adultView();
-      bindEvents();
-      if (state.section === 'seguridad' && state.rol === 'adulto') setTimeout(initMapa, 100);
-      if (state.rol === 'cuidador') setTimeout(initMapaCuidadorChico, 100);
-      iniciarSlide();
-    }
-
-    function initMapa() {
-      if (state.mapa) { state.mapa.remove(); state.mapa = null; }
-      const cont = document.getElementById('mapaReal');
-      if (!cont) return;
-      state.mapa = L.map('mapaReal').setView([-34.6037, -58.3816], 16);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(state.mapa);
-      const iconoCasa = L.divIcon({ html: '🏡', className: 'custom-icon', iconSize: [30, 30] });
-      const iconoPersona = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-      const iconoFarmacia = L.divIcon({ html: '💊', className: 'custom-icon', iconSize: [30, 30] });
-      L.marker([-34.6037, -58.3816], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 Casa');
-      L.marker([-34.6017, -58.3756], { icon: iconoFarmacia }).addTo(state.mapa).bindPopup('💊 Farmacia');
-      state.zonaSegura = L.circle([-34.6037, -58.3816], { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition((pos) => {
-          state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
-          state.mapa.setView([state.currentLat, state.currentLon], 16);
-          state.userMarker = L.marker([state.currentLat, state.currentLon], { icon: iconoPersona }).addTo(state.mapa).bindPopup('📍 Estás aquí').openPopup();
-          state.zonaSegura.setLatLng([state.currentLat, state.currentLon]);
-        }, () => { showToast('No se pudo obtener tu ubicación'); });
-        state.watchId = navigator.geolocation.watchPosition((pos) => {
-          state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
-          if (state.userMarker) state.userMarker.setLatLng([state.currentLat, state.currentLon]);
-        });
-      }
-      setTimeout(() => state.mapa.invalidateSize(), 200);
-    }
-
-    function pinCuidador() {
-      let pin = localStorage.getItem('cv_pin_cuidador');
-      if (!pin) {
-        const n = prompt('🔒 Creá un PIN de 4 dígitos para ver la ubicación de tu familiar:');
-        if (n && n.length===4 && !isNaN(n)) { localStorage.setItem('cv_pin_cuidador', n); return true; }
-        alert('❌ PIN inválido (4 números).'); return false;
-      }
-      const t = prompt('🔒 Ingresá tu PIN:');
-      if (t === pin) return true;
-      alert('❌ PIN incorrecto.'); return false;
-    }
-
-    function initMapaCuidadorChico() {
-      const cont = document.getElementById('mapaCuidadorChico'); if (!cont) return;
-      const ea = state.estadoAdulto || {};
-      const centro = (ea.lat != null) ? [ea.lat, ea.lon] : [-34.6037, -58.3816];
-      const mapa = L.map('mapaCuidadorChico', { zoomControl: false }).setView(centro, 15);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(mapa);
-      const ic = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-      L.marker(centro, { icon: ic }).addTo(mapa).bindPopup('📍 ' + (ea.nombre || 'Familiar')).openPopup();
-      L.circle(centro, { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, dashArray: '5, 5' }).addTo(mapa);
-      setTimeout(() => mapa.invalidateSize(), 200);
-    }
-
-    function abrirMapaCuidador() {
-      if (!pinCuidador()) return;
-      const ea = state.estadoAdulto || {};
-      if (ea.lat == null) { showToast('⚠️ Tu familiar aún no compartió ubicación'); return; }
-      modalRoot.innerHTML = `<div class="modal modal-mapa">
-        <div class="modal-mapa-header"><h3>📍 ${ea.nombre || 'Familiar'} · hace ${ea.haceMin ?? '?'} min</h3><button class="modal-mapa-close" data-close-modal>✕</button></div>
-        <div class="modal-mapa-body"><div id="mapaCuidadorModal"></div></div>
-        <div class="modal-mapa-footer"><button class="action-btn soft-mint" data-action="compartir-whatsapp">📱 Compartir por WhatsApp</button></div>
-      </div>`;
-      modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => { if (state.mapaCuidador){state.mapaCuidador.remove();state.mapaCuidador=null;} modalRoot.innerHTML=''; });
-      setTimeout(async () => {
-        const r = await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta?select=lat,lon,creado_en&user_id=eq.' + state.adultoId + '&order=creado_en.desc&limit=20', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
-        const pts = r.ok ? (await r.json()).reverse() : [];
-        const coords = pts.length ? pts.map(p=>[p.lat,p.lon]) : [[ea.lat,ea.lon]];
-        state.mapaCuidador = L.map('mapaCuidadorModal').setView(coords[coords.length-1], 16);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(state.mapaCuidador);
-        if (coords.length > 1) L.polyline(coords, { color:'#2563eb', weight:4, opacity:.7 }).addTo(state.mapaCuidador);
-        const icR = L.divIcon({ html: "<div style='background:#d32f2f;width:18px;height:18px;border-radius:50%;border:3px solid #fff;'></div>", iconSize:[18,18], iconAnchor:[9,9] });
-        L.marker(coords[coords.length-1], { icon: icR }).addTo(state.mapaCuidador).bindPopup('🔴 ' + (ea.dir || 'Última ubicación')).openPopup();
-        setTimeout(() => state.mapaCuidador.invalidateSize(), 200);
-      }, 100);
-    }
-
-    function iniciarVoz() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) { showToast('🎙️ Tu navegador no soporta voz'); return; }
-      const reconocimiento = new SpeechRecognition();
-      reconocimiento.lang = 'es-AR';
-      const btn = document.getElementById('vozBtn');
-      const input = document.getElementById('vozInput');
-      if (!btn || !input) return;
-      btn.classList.add('escuchando'); btn.textContent = '🔴'; reconocimiento.start();
-      showToast('🎙️ Escuchando... decí un lugar');
-      reconocimiento.onresult = (e) => { input.value = e.results[0][0].transcript; btn.classList.remove('escuchando'); btn.textContent = '🎙️'; buscarLugar(input.value); };
-      reconocimiento.onerror = () => { btn.classList.remove('escuchando'); btn.textContent = '🎙️'; showToast('No te entendí, probá de nuevo'); };
-      reconocimiento.onend = () => { btn.classList.remove('escuchando'); btn.textContent = '🎙️'; };
-    }
-
-    function buscarLugar(texto) {
-      if (!state.mapa) return;
-      fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(texto)}&limit=1&countrycodes=ar`)
-        .then(r => r.json()).then(data => {
-          if (data.length > 0) {
-            const lat = parseFloat(data[0].lat), lon = parseFloat(data[0].lon);
-            state.mapa.setView([lat, lon], 16);
-            const icono = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-            L.marker([lat, lon], { icon: icono }).addTo(state.mapa).bindPopup(`📍 ${data[0].display_name}`).openPopup();
-            showToast(`📍 ${data[0].display_name.split(',')[0]}`);
-          } else { showToast(`No encontré "${texto}"`); }
-        }).catch(() => showToast('Error de conexión'));
-    }
-
-    const consejos = ["💡 Mantené presionado el botón de emergencia por 3 segundos.","💧 Un vasito de agua cada tanto mantiene la cabeza fresca.","🚶 Caminar 20 minutos al día mejora tu salud y tu ánimo.","📱 Visitá nuestras apps: circulovital.com.ar","🤗 Un abrazo a tiempo vale más que mil palabras."];
-    let idxConsejo = 0;
-    function iniciarSlide() {
-      const slide = document.getElementById('slideConsejos'); if (!slide) return;
-      setInterval(() => { idxConsejo = (idxConsejo + 1) % consejos.length; slide.textContent = consejos[idxConsejo]; }, 12000);
-    }
-
-    function openInfo(title, body) {
-      modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal"><div class="modal-icon" style="background:var(--mint)">💡</div><h2>${title}</h2><p>${body}</p><div class="modal-actions"><button class="action-btn primary" data-close-modal>Entendido</button></div></div></div>`;
-      modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
-    }
-
-    function openMedical() {
-      modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal"><div class="modal-icon" style="background:var(--blue-soft)">📋</div><p class="eyebrow">ficha médica</p><h2>Información importante</h2><div class="medical-data"><div><span>Persona</span><strong>Amelia</strong></div><div><span>Grupo sanguíneo</span><strong>O positivo</strong></div><div><span>Contacto de confianza</span><strong>Daniel · hijo</strong></div><div><span>Alergias</span><strong>Ninguna registrada</strong></div></div><p>Esta ficha es demostrativa. En la versión final se podrá editar.</p><div class="modal-actions"><button class="action-btn primary" data-close-modal>Entendido</button></div></div></div>`;
-      modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
-    }
-
-    function openAjustes() {
-      modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="text-align:left">
-        <div class="modal-icon" style="background:var(--mint)">⚙</div>
-        <h2 style="text-align:center">Ajustes</h2>
-        <p style="text-align:center">Configurá tu experiencia</p>
-        <div style="display:grid;gap:10px;margin-top:16px">
-          <button class="action-btn" data-accion-ajuste="medicacion" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">💊</span><div><div style="font-weight:700">Mi medicación</div><div style="font-size:11px;color:var(--muted);font-weight:400">Cargá y editá tus pastillas</div></div></button>
-          <button class="action-btn" data-accion-ajuste="reloj" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">⏰</span><div><div style="font-weight:700">Modo reloj</div><div style="font-size:11px;color:var(--muted);font-weight:400">Pantalla grande para la noche</div></div></button>
-          <button class="action-btn" data-accion-ajuste="vinculo" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">👥</span><div><div style="font-weight:700">Gestionar vínculo</div><div style="font-size:11px;color:var(--muted);font-weight:400">${state.rol === 'adulto' ? 'Código: ' + (state.codigoVinculacion || '...') : 'Conectarse con el adulto'}</div></div></button>
-          <button class="action-btn" data-accion-ajuste="ficha" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">📋</span><div><div style="font-weight:700">Editar ficha médica</div><div style="font-size:11px;color:var(--muted);font-weight:400">Datos importantes de salud</div></div></button>
-          <button class="action-btn" data-accion-ajuste="notificaciones" style="justify-content:flex-start;text-align:left"><span style="font-size:20px">🔔</span><div><div style="font-weight:700">Activar notificaciones</div><div style="font-size:11px;color:var(--muted);font-weight:400">Recordatorios de medicación y check-in</div></div></button>
+      </div>
+      <div style="background:var(--paper);padding:12px;border-radius:12px;">
+        <div style="font-weight:700;margin-bottom:8px;">👥 Agregar cuidadores</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Autorizás que familiares te acompañen en tu cuidado.</div>
+        <div style="display:flex;gap:8px;">
+          <button class="action-btn ${state.permisos.cuidadores?'soft-mint':''}" onclick="cambiarPermiso('cuidadores',true)" style="flex:1;">✅ Activado</button>
+          <button class="action-btn ${!state.permisos.cuidadores?'soft-mint':''}" onclick="cambiarPermiso('cuidadores',false)" style="flex:1;">❌ Desactivado</button>
         </div>
-        <div class="modal-actions"><button class="action-btn" data-close-modal style="margin-top:16px">Cerrar</button></div>
-      </div></div>`;
-      modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close-modal]')) modalRoot.innerHTML = ''; });
-      modalRoot.querySelectorAll('[data-accion-ajuste]').forEach(b => b.addEventListener('click', () => {
-        const accion = b.dataset.accionAjuste;
-        if (accion === 'reloj') openInfo('Modo reloj', 'En la versión final, esta opción mostrará un reloj grande con la hora y la fecha, ideal para consultar de noche sin forzar la vista.');
-        if (accion === 'medicacion') { modalRoot.innerHTML = ''; openMiMedicacion(); }
-        if (accion === 'notificaciones') { pedirPermisoNotificaciones().then(ok => { if (ok) { enviarNotificacion('🔔 Notificaciones activadas', 'Vas a recibir recordatorios de tus medicaciones.'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ No se pudieron activar'); } }); }
-        if (accion === 'vinculo') { if (state.rol === 'adulto') { obtenerCodigoAdulto().then(codigo => openCodigoVinculacion(codigo)); } else { openVinculacion(); } }
-        if (accion === 'ficha') { modalRoot.innerHTML = ''; openMedical(); }
-      }));
-    }
+      </div>
+    </div>
+    <div class="modal-actions"><button class="action-btn" data-close-modal style="margin-top:16px">Cerrar</button></div>
+  </div></div>`;
+  modalRoot.querySelector('[data-close-modal]').addEventListener('click', e => { if (e.target === e.currentTarget) modalRoot.innerHTML = ''; });
+}
+
+async function cambiarPermiso(permiso, valor) {
+  state.permisos[permiso] = valor;
+  await actualizarPermisos();
+  openPermisos();
+  if (permiso === 'medicacion' && valor) cargarMedicacion();
+  if (permiso === 'ubicacion' && valor) subirUbicacionCirculo();
+}
+
+function compartirUbicacionWhatsApp() {
+  if (!navigator.geolocation) { showToast('📍 Tu navegador no soporta ubicación'); return; }
+  showToast('📡 Obteniendo tu ubicación...');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = pos.coords.latitude;
+    const lon = pos.coords.longitude;
+    const mapaLink = 'https://maps.google.com/?q=' + lat + ',' + lon;
+    const mensaje = encodeURIComponent('📍 Mi ubicación actual: ' + mapaLink);
+    window.open('https://wa.me/?text=' + mensaje, '_blank');
+    showToast('✅ Abriendo WhatsApp con tu ubicación');
+  }, () => {
+    showToast('⚠️ No se pudo obtener tu ubicación. Activá el GPS.');
+  }, { enableHighAccuracy: true, timeout: 10000 });
+}
 
 async function obtenerCodigoAdulto() {
   if (state.codigoVinculacion) return state.codigoVinculacion;
@@ -980,7 +1226,6 @@ function openVinculacion() {
   modalRoot.querySelector('[data-saltar]').addEventListener('click', () => { modalRoot.innerHTML = ''; showToast('Podés vincular después desde Ajustes'); });
 }
 
-// ===== SOS REAL =====
 let sosActivo = false, sirenaLoop = null, audioCtx = null;
 function desbloquearAudio() { try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} }
 ['touchstart', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, desbloquearAudio, { passive: true }));
@@ -1035,6 +1280,7 @@ function mostrarCartelSOSCuidador(lat, lon) {
 }
 
 async function activarSOSReal() {
+  if (!state.permisos.alertas) { showToast('⚠️ Las alertas están desactivadas'); return; }
   sosActivo = true;
   let lat = state.currentLat || null, lon = state.currentLon || null;
   try {
@@ -1058,7 +1304,6 @@ function openSOS() {
   document.querySelector('[data-confirm-sos]').addEventListener('click', () => { clearInterval(state.sosTimer); modalRoot.innerHTML = ''; activarSOSReal(); });
 }
 
-// ===== RADAR SOS (cuidador escucha emergencias) =====
 let ultimoSosVisto = null, radarIniciado = false;
 
 function iniciarRadarSOS() {
@@ -1078,7 +1323,7 @@ function iniciarRadarSOS() {
   }, 6000);
 }
 
- function bindEvents() {
+function bindEvents() {
   document.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => setSection(b.dataset.section)));
   document.querySelectorAll('[data-med]').forEach(b => b.addEventListener('click', async () => {
     const m = state.medications.find(x => x.id === b.dataset.med); if (!m) return;
@@ -1097,38 +1342,31 @@ function iniciarRadarSOS() {
   if (vozInput) vozInput.addEventListener('keypress', (e) => { if (e.key === 'Enter' && vozInput.value.trim()) buscarLugar(vozInput.value); });
 }
 
-    function action(type) {
-      if (type === 'sos') openSOS();
-      if (type === 'checkin') { registrarCheckin(); }
-      if (type === 'share') {
-        const nuevo = !compartirActivado();
-        localStorage.setItem('cv_compartir', nuevo ? 'true' : 'false');
-        state.shared = nuevo; render();
-        if (nuevo) { subirUbicacionCirculo(); showToast('📍 Ahora tu familia puede ver tu ubicación'); }
-        else showToast('🔒 Dejaste de compartir ubicación');
-      }
-      if (type === 'arrived') { showToast('🏠 ¡Qué bueno que llegaste!'); }
-      if (type === 'medical') openMedical();
-      if (type === 'ajustes') openAjustes();
-      if (type === 'change-role') resetRole();
-      if (type === 'mood') showToast('🙂 En la versión final, acá registrás cómo te sentís');
-      if (type === 'geofence') openInfo('Cómo funciona una zona segura', 'Círculo Vital toma varias lecturas, revisa la precisión del GPS y espera una confirmación antes de avisar. Así evita falsas alarmas.');
-      if (type === 'celebraciones') showToast('🎉 Celebraciones: próximamente');
-      if (type === 'ver-mapa-cuidador') abrirMapaCuidador();
-      if (type === 'centrar-amelia') { if (state.mapaCuidador) { state.mapaCuidador.setView([-34.6037, -58.3816], 16); showToast('⌖ Centrado en Amelia'); } }
-      if (type === 'compartir-whatsapp') {
-        const msg = encodeURIComponent('📍 Ubicación de Amelia: Casa de Amelia. Zona segura activa. https://maps.google.com/?q=-34.6037,-58.3816');
-        window.open(`https://wa.me/?text=${msg}`, '_blank');
-      }
-      if (type === 'care-remind') showToast('🔔 Recordatorio simulado: se avisaría a Amelia');
-      if (type === 'care-history') showToast('📜 Historial completo en la siguiente iteración');
-      if (type === 'call') showToast('📞 Llamada simulada a Amelia');
-      if (type === 'care-message') showToast('💬 Mensaje simulado enviado');
-      if (type === 'unlink') openInfo('Gestionar vínculo', 'En la versión final, acá ingresarás el código que te dio tu familiar para conectarte con su panel de cuidador.');
-      if (type === 'voz') iniciarVoz();
-    }
+function action(type) {
+  if (type === 'sos') openSOS();
+  if (type === 'checkin') { registrarCheckin(); }
+  if (type === 'arrived') { showToast('🏠 ¡Qué bueno que llegaste!'); }
+  if (type === 'medical') openMedical();
+  if (type === 'ajustes') openAjustes();
+  if (type === 'change-role') resetRole();
+  if (type === 'mood') showToast('🙂 En la versión final, acá registrás cómo te sentís');
+  if (type === 'geofence') openInfo('Cómo funciona una zona segura', 'Círculo Vital toma varias lecturas, revisa la precisión del GPS y espera una confirmación antes de avisar. Así evita falsas alarmas.');
+  if (type === 'celebraciones') showToast('🎉 Celebraciones: próximamente');
+  if (type === 'ver-mapa-cuidador') abrirMapaCuidador();
+  if (type === 'centrar-amelia') { if (state.mapaCuidador) { state.mapaCuidador.setView([-34.6037, -58.3816], 16); showToast('⌖ Centrado en Amelia'); } }
+  if (type === 'compartir-whatsapp') {
+    const msg = encodeURIComponent('📍 Ubicación de Amelia: Casa de Amelia. Zona segura activa. https://maps.google.com/?q=-34.6037,-58.3816');
+    window.open(`https://wa.me/?text=${msg}`, '_blank');
+  }
+  if (type === 'care-remind') showToast('🔔 Recordatorio simulado: se avisaría a Amelia');
+  if (type === 'care-history') showToast('📜 Historial completo en la siguiente iteración');
+  if (type === 'call') showToast('📞 Llamada simulada a Amelia');
+  if (type === 'care-message') showToast('💬 Mensaje simulado enviado');
+  if (type === 'unlink') openInfo('Gestionar vínculo', 'En la versión final, acá ingresarás el código que te dio tu familiar para conectarte con su panel de cuidador.');
+  if (type === 'voz') iniciarVoz();
+}
 
-   if (state.rol) {
+if (state.rol) {
   document.getElementById('pantallaBienvenida').style.display = 'none';
   render();
   obtenerOCrearUsuario(state.rol).then(u => {
@@ -1146,7 +1384,7 @@ function iniciarRadarSOS() {
   });
 }
 
- function generarCodigo() { return String(Math.floor(100000 + Math.random() * 900000)); }
+function generarCodigo() { return String(Math.floor(100000 + Math.random() * 900000)); }
 
 async function obtenerOCrearUsuario(rol) {
   const res = await fetch(SUPABASE_URL + '/rest/v1/usuarios_circulo?select=*&device_id=eq.' + encodeURIComponent(deviceId) + '&limit=1', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
@@ -1172,7 +1410,7 @@ async function vincularPorCodigo(codigo) {
   return adulto;
 }
 
-    setInterval(() => { const el = document.querySelector('.hero-saludo .eyebrow'); if (el) el.textContent = fechaHoraActual(); }, 60000);
+setInterval(() => { const el = document.querySelector('.hero-saludo .eyebrow'); if (el) el.textContent = fechaHoraActual(); }, 60000);
 
 function activarNotificaciones() {
   if (window.location.protocol === 'file:') { showToast('🔔 Las notificaciones solo funcionan en el dominio'); return; }
