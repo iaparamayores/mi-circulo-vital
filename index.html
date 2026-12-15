@@ -1303,7 +1303,13 @@ function openVinculacion() {
     function action(type) {
       if (type === 'sos') openSOS();
       if (type === 'checkin') { registrarCheckin(); }
-      if (type === 'share') { state.shared = true; showToast('📍 Ubicación compartida de forma simulada'); render(); }
+      if (type === 'share') {
+        const nuevo = !compartirActivado();
+        localStorage.setItem('cv_compartir', nuevo ? 'true' : 'false');
+        state.shared = nuevo; render();
+        if (nuevo) { subirUbicacionCirculo(); showToast('📍 Ahora tu familia puede ver tu ubicación'); }
+        else showToast('🔒 Dejaste de compartir ubicación');
+      }
       if (type === 'arrived') { showToast('🏠 ¡Qué bueno que llegaste!'); }
       if (type === 'medical') openMedical();
       if (type === 'ajustes') openAjustes();
