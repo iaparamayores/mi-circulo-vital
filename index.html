@@ -1634,6 +1634,13 @@ function activarNotificaciones() {
       if (Notification.permission === 'granted') { try { await OneSignal.User.pushSubscription.optIn(); console.log('✅ Suscriptor registrado en OneSignal'); } catch (e) { console.log('❌ Error optIn:', e); } }
     });
   </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./service-worker.js', { scope: '/' })
+        .then(reg => console.log('✅ SW registrado en', reg.scope))
+        .catch(err => console.log('❌ Error SW:', err));
+    }
+  </script>
 
   <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
   <script>eruda.init();</script>
