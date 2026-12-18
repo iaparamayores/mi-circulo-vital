@@ -945,12 +945,12 @@ function caregiverView() {
       </div>
     </section>
     <div class="quick-actions" style="margin-top:16px">
-    <button class="action-btn primary" data-action="activar-alertas">🔔 Activar alertas de emergencia</button>
-      <button class="action-btn primary" data-action="call">📞 Llamar a ${nombreAd}</button>
-      <button class="action-btn soft-blue" data-action="care-message">💬 Enviar mensaje</button>
-      <button class="action-btn soft-amber" data-action="care-remind">🔔 Recordar toma</button>
-      <button class="action-btn" data-action="unlink">⚙ Gestionar vínculo</button>
-    </div>
+  <button class="action-btn primary" data-action="activar-alertas">🔔 Activar alertas</button>
+  <button class="action-btn primary" data-action="call">📞 Llamar</button>
+  <button class="action-btn soft-blue" data-action="care-message">💬 Mensaje</button>
+  <button class="action-btn soft-amber" data-action="care-remind">🔔 Recordar</button>
+  <button class="action-btn" data-action="unlink" style="grid-column:span 2">⚙ Gestionar vínculo</button>
+</div>
     <p class="footer-note">Prototipo · medicación, check-in y ubicación son reales desde Supabase.</p>
   </main>`;
 }
@@ -1349,42 +1349,33 @@ async function activarSOSReal() {
   sosActivo = true;
   let lat = state.currentLat || null, lon = state.currentLon || null;
   
-  // 1. Insertar en Supabase (para que el radar del cuidador lo detecte)
-  // 3. ENVIAR PUSH VAPID AL CUIDADOR
-  try {
-    await fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send-circulo', {
+  // 1. MOSTRAR PANTALLA BLANCA INMEDIATAMENTE (feedback al adulto)
+  mostrarPantallaTranquilaAdulto();
+  showToast('💙 Ya avisamos a tu familia');
+  
+  // 2. Las llamadas en paralelo (no bloquean la UI)
+  Promise.allSettled([
+    // Push VAPID
+    fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send-circulo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        adulto_id: state.userId,
-        tipo: 'sos',
-        mensaje: '🚨 Tu familiar activó el SOS. Necesita ayuda.',
-        lat: lat,
-        lon: lon
-      })
-    });
-    console.log('✅ Push VAPID enviado');
-  } catch (e) { console.error('❌ Error push VAPID:', e); }
-  
-  // 2. Enviar email al cuidador
-  try {
-    await fetch('https://formsubmit.co/ajax/puertocolibri@gmail.com', { 
+      body: JSON.stringify({ adulto_id: state.userId, tipo: 'sos', mensaje: '🚨 Tu familiar activó el SOS. Necesita ayuda.', lat, lon })
+    }).catch(e => console.error('❌ Push:', e)),
+    
+    // Email
+    fetch('https://formsubmit.co/ajax/puertocolibri@gmail.com', { 
       method: 'POST', 
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, 
-      body: JSON.stringify({ 
-        _subject: '🚨 SOS Círculo Vital - ' + new Date().toLocaleString(), 
-        mensaje: 'Se activó el botón de emergencia.', 
-        ubicacion: lat != null ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)' 
-      }) 
-    });
-  } catch (e) { console.error('SOS email:', e); }
-
-
-  
-  // 3. Mostrar pantalla BLANCA tranquilizadora al ADULTO (sin sirena, sin rojo)
-  mostrarPantallaTranquilaAdulto();
-  
-  showToast('💙 Ya avisamos a tu familia');
+      body: JSON.stringify({ _subject: '🚨 SOS Círculo Vital - ' + new Date().toLocaleString(), mensaje: 'Se activó el botón de emergencia.', ubicacion: lat != null ? ('https://maps.google.com/?q=' + lat + ',' + lon) : '(sin ubicación)' }) 
+    }).catch(e => console.error('Email:', e)),
+    
+    // Insert en Supabase (para el radar)
+    fetch(SUPABASE_URL + '/rest/v1/sos_ruta', { 
+      method: 'POST', 
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, 
+      body: JSON.stringify({ user_id: state.userId, lat, lon, estado: 'activado' }) 
+    }).catch(e => console.error('SOS insert:', e))
+  ]);
 }
 
  function urlBase64ToUint8Array(base64String) {
@@ -1446,11 +1437,15 @@ function mostrarPantallaTranquilaAdulto() {
     <div style="font-size:16px;color:#6b7280;max-width:320px;line-height:1.5;margin:10px 0">
       Tu familia ya recibió la alerta con tu ubicación.
       <br><br>
-      Mantené la calma. Si ya no necesitás ayuda, tocá el botón para cerrar.
+      Mantené la calma. Si necesitás ayuda, quedate tranquilo: ya te están buscando.
     </div>
     <button onclick="document.getElementById('pantallaSOSAdulto').style.display='none'" 
-      style="background:#0b6b5b;color:white;border:none;font-size:18px;padding:16px 32px;border-radius:14px;margin-top:20px;cursor:pointer;box-shadow:0 4px 12px rgba(11,107,91,0.3);">
-      ✅ Entendido, ya estoy bien
+      style="background:#0b6b5b;color:white;border:none;font-size:18px;padding:16px 32px;border-radius:14px;margin-top:10px;cursor:pointer;box-shadow:0 4px 12px rgba(11,107,91,0.3);width:100%;max-width:320px;">
+      ✅ Ya estoy bien, cerrar
+    </button>
+    <button onclick="document.getElementById('pantallaSOSAdulto').style.display='none'" 
+      style="background:transparent;color:#6b7280;border:2px solid #d1d5db;font-size:16px;padding:14px 32px;border-radius:14px;margin-top:10px;cursor:pointer;width:100%;max-width:320px;">
+      Cerrar sin marcar
     </button>
   `;
   d.style.display = 'flex';
@@ -1571,21 +1566,22 @@ if (state.rol) {
       state.userId = u.id;
       if (state.rol === 'cuidador') {
         state.adultoId = u.usuario_vinculado_id || null;
-        if (state.adultoId) { cargarEstadoAdulto(); iniciarRadarSOS(); }
+        if (state.adultoId) { 
+          cargarEstadoAdulto(); 
+          iniciarRadarSOS();
+          
+          // Si viene de tocar la notificación push, mostrar emergencia inmediatamente
+          if (window.location.search.includes('sos=1')) {
+            window.history.replaceState({}, '', '/');
+            setTimeout(() => revisarSOSManual(), 1000);
+          }
+        }
       } else {
         cargarMedicacion();
         cargarCheckinDeHoy();
       }
     }
   });
-}
-// Abrir en modo emergencia si viene de tocar la notificación push
-if (window.location.search.includes('sos=1')) {
-  window.history.replaceState({}, '', '/');
-  const esperar = setInterval(() => {
-    if (state.adultoId) { clearInterval(esperar); revisarSOSManual(); }
-  }, 500);
-  setTimeout(() => clearInterval(esperar), 15000);
 }
 
 function generarCodigo() { return String(Math.floor(100000 + Math.random() * 900000)); }
@@ -1623,6 +1619,7 @@ function activarNotificaciones() {
   if (Notification.permission === 'denied') { showToast('⚠️ Bloqueadas. Andá a Chrome → Ajustes → Sitios → Notificaciones → circulovital.com.ar → Permitir'); return; }
   Notification.requestPermission().then(permiso => { if (permiso === 'granted') { enviarNotificacion('🔔 Activadas', 'Vas a recibir recordatorios'); showToast('✅ Notificaciones activadas'); } else { showToast('⚠️ Permiso denegado'); } }).catch(() => { showToast('⚠️ Error al pedir permiso'); });
 }
+
 
   </script>
 
