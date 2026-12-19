@@ -1086,17 +1086,25 @@ function abrirMapaCuidador() {
   if (!pinCuidador()) return;
   const ea = state.estadoAdulto || {};
   if (ea.lat == null) { showToast('⚠️ Tu familiar aún no compartió ubicación'); return; }
-  modalRoot.innerHTML = `<div class="modal modal-mapa">
-    <div class="modal-mapa-header"><h3>📍 ${ea.nombre || 'Familiar'} · hace ${ea.haceMin ?? '?'} min</h3><button class="modal-mapa-close" data-close-modal>✕</button></div>
-    <div class="modal-mapa-body"><div id="mapaCuidadorModal"></div></div>
-    <div class="modal-mapa-footer"><button class="action-btn soft-mint" data-action="compartir-whatsapp">📱 Compartir por WhatsApp</button></div>
+  
+  // 👇 AGREGAR: backdrop contenedor
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal>
+    <div class="modal modal-mapa">
+      <div class="modal-mapa-header"><h3>📍 ${ea.nombre || 'Familiar'} · hace ${ea.haceMin ?? '?'} min</h3><button class="modal-mapa-close" data-close-modal>✕</button></div>
+      <div class="modal-mapa-body"><div id="mapaCuidadorModal"></div></div>
+      <div class="modal-mapa-footer"><button class="action-btn soft-mint" data-action="compartir-whatsapp">📱 Compartir por WhatsApp</button></div>
+    </div>
   </div>`;
-  modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => { if (state.mapaCuidador){state.mapaCuidador.remove();state.mapaCuidador=null;} modalRoot.innerHTML=''; });
+  
+  modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => { 
+    if (state.mapaCuidador){state.mapaCuidador.remove();state.mapaCuidador=null;} 
+    modalRoot.innerHTML=''; 
+  });
+  
   setTimeout(async () => {
     try {
       const r = await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta?select=lat,lon,creado_en&user_id=eq.' + state.adultoId + '&order=creado_en.desc&limit=20', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
       const pts = r.ok ? (await r.json()).reverse() : [];
-      // 👇 FILTRAR filas sin coordenadas (evita el crash de Leaflet)
       const coords = pts.filter(p => p.lat != null && p.lon != null).map(p => [p.lat, p.lon]);
       if (!coords.length) coords.push([ea.lat, ea.lon]);
       const centro = coords[coords.length - 1];
