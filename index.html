@@ -1100,6 +1100,15 @@ function abrirMapaCuidador() {
     if (state.mapaCuidador){state.mapaCuidador.remove();state.mapaCuidador=null;} 
     modalRoot.innerHTML=''; 
   });
+  // 👇 Listener para el botón de WhatsApp (inyectado dinámicamente)
+  const btnWA = modalRoot.querySelector('[data-action="compartir-whatsapp"]');
+  if (btnWA) {
+    btnWA.addEventListener('click', () => {
+      const lat = ea.lat, lon = ea.lon;
+      const msg = encodeURIComponent(`📍 Ubicación de ${ea.nombre || 'mi familiar'}: https://maps.google.com/?q=${lat},${lon}`);
+      window.open('https://wa.me/?text=' + msg, '_blank');
+    });
+  }
   
   setTimeout(async () => {
     try {
