@@ -1580,6 +1580,7 @@ function iniciarRadarSOS() {
 // ==========================================
 // CREAR ZONA SEGURA (estilo Ruta)
 // ==========================================
+
 let zonaTemporal = null;
 
 function openCrearZona() {
@@ -1590,12 +1591,13 @@ function openCrearZona() {
     </div>
     <div id="mapaCrearZona" style="height:300px;"></div>
     <div style="padding:18px;">
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px 0;">Tocá el mapa donde querés la zona</p>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px 0;">Tocá el mapa o usá tu ubicación actual</p>
       <input id="zonaNombre" class="input" placeholder="Nombre (ej: Casa, Plaza)" style="margin-bottom:10px" />
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
         <label style="font-size:13px;font-weight:700;">Radio (metros):</label>
         <input id="zonaRadio" type="number" min="50" max="1000" value="200" class="input" style="flex:0 0 100px;text-align:center" />
       </div>
+      <button class="action-btn soft-blue" id="btnUsarMiUbicacion" style="width:100%;margin-bottom:10px;">📍 Usar mi ubicación actual</button>
       <button class="action-btn primary" id="btnGuardarZona" style="width:100%">💾 Guardar zona</button>
     </div>
   </div></div>`;
@@ -1611,9 +1613,12 @@ function openCrearZona() {
     state.mapaCrearZona = L.map('mapaCrearZona').setView(state.currentLat ? [state.currentLat, state.currentLon] : [-34.6037, -58.3816], 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(state.mapaCrearZona);
     
+    // Click en el mapa
     state.mapaCrearZona.on('click', (e) => {
-      if (zonaTemporal) state.mapaCrearZona.removeLayer(zonaTemporal.marker);
-      if (zonaTemporal && zonaTemporal.circle) state.mapaCrearZona.removeLayer(zonaTemporal.circle);
+      if (zonaTemporal) {
+        if (zonaTemporal.marker) state.mapaCrearZona.removeLayer(zonaTemporal.marker);
+        if (zonaTemporal.circle) state.mapaCrearZona.removeLayer(zonaTemporal.circle);
+      }
       
       const radio = parseInt(document.getElementById('zonaRadio').value) || 200;
       const marker = L.marker(e.latlng).addTo(state.mapaCrearZona);
@@ -1623,8 +1628,35 @@ function openCrearZona() {
       showToast('📍 Zona marcada. Tocá "Guardar zona"');
     });
     
+    // Botón usar mi ubicación
+    document.getElementById('btnUsarMiUbicacion').addEventListener('click', () => {
+      if (!navigator.geolocation) { showToast('📍 GPS no disponible'); return; }
+      showToast('📡 Obteniendo ubicación...');
+      navigator.geolocation.getCurrentPosition(pos => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        
+        if (zonaTemporal) {
+          if (zonaTemporal.marker) state.mapaCrearZona.removeLayer(zonaTemporal.marker);
+          if (zonaTemporal.circle) state.mapaCrearZona.removeLayer(zonaTemporal.circle);
+        }
+        
+        const radio = parseInt(document.getElementById('zonaRadio').value) || 200;
+        const latlng = L.latLng(lat, lon);
+        const marker = L.marker(latlng).addTo(state.mapaCrearZona);
+        const circle = L.circle(latlng, { radius: radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.3 }).addTo(state.mapaCrearZona);
+        
+        state.mapaCrearZona.setView(latlng, 16);
+        zonaTemporal = { lat, lon, marker, circle, radio };
+        showToast('📍 Ubicación actual marcada. Tocá "Guardar zona"');
+      }, () => {
+        showToast('⚠️ No se pudo obtener ubicación');
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+    
+    // Botón guardar
     document.getElementById('btnGuardarZona').addEventListener('click', () => {
-      if (!zonaTemporal) { showToast('⚠️ Tocá el mapa primero'); return; }
+      if (!zonaTemporal) { showToast('⚠️ Tocá el mapa o usá "Usar mi ubicación" primero'); return; }
       const nombre = document.getElementById('zonaNombre').value.trim().toLowerCase() || 'zona_' + Date.now();
       const radio = parseInt(document.getElementById('zonaRadio').value) || 200;
       
@@ -1742,8 +1774,12 @@ if (state.rol) {
           }
         }
       } else {
-        cargarMedicacion();
-        cargarCheckinDeHoy();
+        verificarPermisos().then(() => {
+          cargarMedicacion();
+          cargarCheckinDeHoy();
+          heartbeat();
+          heartbeatInterval = setInterval(heartbeat, 5 * 60 * 1000);
+        });
       }
     }
   });
