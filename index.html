@@ -1584,6 +1584,10 @@ function iniciarRadarSOS() {
 let zonaTemporal = null;
 
 function openCrearZona() {
+  // 👇 Ocultar el mapa de fondo para que no se superponga
+  const mapaFondo = document.getElementById('mapaReal');
+  if (mapaFondo) mapaFondo.style.display = 'none';
+  
   modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="width:min(100%,500px);padding:0;">
     <div style="padding:18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;">
       <h3 style="margin:0;font-family:Fraunces,serif;">📍 Crear zona segura</h3>
@@ -1591,11 +1595,11 @@ function openCrearZona() {
     </div>
     <div id="mapaCrearZona" style="height:300px;"></div>
     <div style="padding:18px;">
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px 0;">Tocá el mapa o usá tu ubicación actual</p>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px 0;">Usá el botón para marcar tu ubicación actual</p>
       <input id="zonaNombre" class="input" placeholder="Nombre (ej: Casa, Plaza)" style="margin-bottom:10px" />
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
         <label style="font-size:13px;font-weight:700;">Radio (metros):</label>
-        <input id="zonaRadio" type="number" min="50" max="1000" value="200" class="input" style="flex:0 0 100px;text-align:center" />
+        <input id="zonaRadio" type="number" min="50" max="1000" value="50" class="input" style="flex:0 0 100px;text-align:center" />
       </div>
       <button class="action-btn soft-blue" id="btnUsarMiUbicacion" style="width:100%;margin-bottom:10px;">📍 Usar mi ubicación actual</button>
       <button class="action-btn primary" id="btnGuardarZona" style="width:100%">💾 Guardar zona</button>
@@ -1604,6 +1608,8 @@ function openCrearZona() {
   
   modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => {
     if (state.mapaCrearZona) { state.mapaCrearZona.remove(); state.mapaCrearZona = null; }
+    // 👇 Mostrar el mapa de fondo de nuevo
+    if (mapaFondo) mapaFondo.style.display = 'block';
     modalRoot.innerHTML = '';
   });
   
@@ -1613,53 +1619,45 @@ function openCrearZona() {
     state.mapaCrearZona = L.map('mapaCrearZona').setView(state.currentLat ? [state.currentLat, state.currentLon] : [-34.6037, -58.3816], 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(state.mapaCrearZona);
     
-    // Click en el mapa
-    state.mapaCrearZona.on('click', (e) => {
-      if (zonaTemporal) {
-        if (zonaTemporal.marker) state.mapaCrearZona.removeLayer(zonaTemporal.marker);
-        if (zonaTemporal.circle) state.mapaCrearZona.removeLayer(zonaTemporal.circle);
-      }
-      
-      const radio = parseInt(document.getElementById('zonaRadio').value) || 200;
-      const marker = L.marker(e.latlng).addTo(state.mapaCrearZona);
-      const circle = L.circle(e.latlng, { radius: radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.3 }).addTo(state.mapaCrearZona);
-      
-      zonaTemporal = { lat: e.latlng.lat, lon: e.latlng.lng, marker, circle, radio };
-      showToast('📍 Zona marcada. Tocá "Guardar zona"');
-    });
-    
     // Botón usar mi ubicación
     document.getElementById('btnUsarMiUbicacion').addEventListener('click', () => {
+      console.log('🔵 Click en "Usar mi ubicación"');
       if (!navigator.geolocation) { showToast('📍 GPS no disponible'); return; }
       showToast('📡 Obteniendo ubicación...');
       navigator.geolocation.getCurrentPosition(pos => {
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
+        console.log('🟢 GPS obtenido:', lat, lon);
         
         if (zonaTemporal) {
           if (zonaTemporal.marker) state.mapaCrearZona.removeLayer(zonaTemporal.marker);
           if (zonaTemporal.circle) state.mapaCrearZona.removeLayer(zonaTemporal.circle);
         }
         
-        const radio = parseInt(document.getElementById('zonaRadio').value) || 200;
+        const radio = parseInt(document.getElementById('zonaRadio').value) || 50;
         const latlng = L.latLng(lat, lon);
         const marker = L.marker(latlng).addTo(state.mapaCrearZona);
         const circle = L.circle(latlng, { radius: radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.3 }).addTo(state.mapaCrearZona);
         
         state.mapaCrearZona.setView(latlng, 16);
         zonaTemporal = { lat, lon, marker, circle, radio };
-        showToast('📍 Ubicación actual marcada. Tocá "Guardar zona"');
-      }, () => {
+        console.log('🟢 zonaTemporal creada:', zonaTemporal);
+        showToast('📍 Ubicación marcada. Ahora tocá "Guardar zona"');
+      }, (err) => {
+        console.log('🔴 Error GPS:', err);
         showToast('⚠️ No se pudo obtener ubicación');
       }, { enableHighAccuracy: true, timeout: 10000 });
     });
     
     // Botón guardar
     document.getElementById('btnGuardarZona').addEventListener('click', () => {
-      if (!zonaTemporal) { showToast('⚠️ Tocá el mapa o usá "Usar mi ubicación" primero'); return; }
+      console.log('🔵 Click en "Guardar zona"');
+      console.log('🔵 zonaTemporal:', zonaTemporal);
+      if (!zonaTemporal) { showToast('⚠️ Primero tocá "Usar mi ubicación actual"'); return; }
       const nombre = document.getElementById('zonaNombre').value.trim().toLowerCase() || 'zona_' + Date.now();
-      const radio = parseInt(document.getElementById('zonaRadio').value) || 200;
+      const radio = parseInt(document.getElementById('zonaRadio').value) || 50;
       
+      console.log('🟢 Guardando zona:', nombre, zonaTemporal.lat, zonaTemporal.lon, radio);
       state.zonasDef[nombre] = { lat: zonaTemporal.lat, lon: zonaTemporal.lon, radio };
       state.zones[nombre] = true;
       localStorage.setItem('cv_zonas_def', JSON.stringify(state.zonasDef));
@@ -1667,6 +1665,7 @@ function openCrearZona() {
       
       showToast('✅ Zona "' + nombre + '" guardada');
       if (state.mapaCrearZona) { state.mapaCrearZona.remove(); state.mapaCrearZona = null; }
+      if (mapaFondo) mapaFondo.style.display = 'block';
       modalRoot.innerHTML = '';
       render();
     });
