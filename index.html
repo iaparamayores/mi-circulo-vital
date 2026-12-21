@@ -709,11 +709,12 @@ async function subirUbicacionCirculo() {
 }
 
 // ==========================================
-// MOTOR DE GEOFENCING + HEARTBEAT
+// MOTOR DE GEOFENCING + HEARTBEAT + 3 JOYAS
 // ==========================================
 
 let estadoZonasPrevio = {};
 let heartbeatInterval = null;
+let ultimaActividad = Date.now(); // 👈 Para detectar inactividad
 
 // Inicializar estado previo de zonas
 for (let z in state.zonasDef) estadoZonasPrevio[z] = false;
@@ -725,10 +726,15 @@ function heartbeat() {
     const lat = pos.coords.latitude;
     const lon = pos.coords.longitude;
     
+    // Actualizar última actividad (para inactividad diurna)
+    ultimaActividad = Date.now();
+    
+    // 1. Guardar última ubicación (fallback para SOS)
     localStorage.setItem('cv_ultima_ubic', JSON.stringify({ lat, lon, ts: Date.now() }));
     state.currentLat = lat;
     state.currentLon = lon;
     
+    // 2. Subir a Supabase
     try {
       await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta', {
         method: 'POST',
@@ -737,7 +743,14 @@ function heartbeat() {
       });
     } catch (e) { console.log('heartbeat upload:', e.message); }
     
+    // 3. Revisar geocercas (con alerta nocturna)
     revisarGeocercas(lat, lon);
+    
+    // 4. Detectar inactividad diurna
+    detectarInactividadDiurna();
+    
+    // 5. Resumen diario a las 20hs
+    verificarYEnviarResumen20hs();
   }, 
   () => { console.log('heartbeat: sin GPS'); }, 
   { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
@@ -754,9 +767,30 @@ function revisarGeocercas(lat, lon) {
     
     if (estadoZonasPrevio[zonaId] !== undefined && estaDentro !== estadoZonasPrevio[zonaId]) {
       const evento = estaDentro ? 'entrada' : 'salida';
-      console.log(`🚨 Geofence: ${evento} en ${zonaId} (dist: ${Math.round(distancia)}m)`);
-      showToast(`${estaDentro ? '✅' : '⚠️'} ${evento === 'entrada' ? 'Entraste' : 'Saliste'} de ${zonaId}`);
+      const horaActual = new Date().getHours();
       
+      // 👇 JOYA 1: ALERTA NOCTURNA (22:00 - 06:00)
+      if (evento === 'salida' && (horaActual >= 22 || horaActual < 6)) {
+        console.log('🚨 SALIDA NOCTURNA:', zonaId, 'a las', horaActual + 'hs');
+        showToast(`🚨 SALIDA NOCTURNA de ${zonaId} a las ${horaActual}hs`);
+        
+        // Push urgente al cuidador
+        fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send-circulo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            adulto_id: state.userId, 
+            tipo: 'alerta_nocturna',
+            mensaje: `🚨 Tu familiar salió de ${zonaId} a las ${horaActual}hs. Revisá la app.`,
+            lat, lon 
+          })
+        }).catch(e => console.error('push nocturno:', e));
+      } else {
+        // Salida/entrada normal (diurna)
+        showToast(`${estaDentro ? '✅' : '⚠️'} ${evento === 'entrada' ? 'Entraste' : 'Saliste'} de ${zonaId}`);
+      }
+      
+      // Guardar en geocercas_log
       fetch(SUPABASE_URL + '/rest/v1/geocercas_log', {
         method: 'POST',
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
@@ -765,6 +799,174 @@ function revisarGeocercas(lat, lon) {
     }
     estadoZonasPrevio[zonaId] = estaDentro;
   }
+}
+
+// 👇 JOYA 2: DETECTAR INACTIVIDAD DIURNA (08:00 - 20:00, cada 4 horas)
+function detectarInactividadDiurna() {
+  const horaActual = new Date().getHours();
+  
+  // Solo entre 08:00 y 20:00
+  if (horaActual < 8 || horaActual >= 20) return;
+  
+  // Evitar spamear: una alerta cada 4 horas
+  const claveUltimaAlerta = 'ultima_alerta_inactividad';
+  const ultimaAlerta = localStorage.getItem(claveUltimaAlerta);
+  
+  if (ultimaAlerta) {
+    const horasDesdeUltimaAlerta = (Date.now() - parseInt(ultimaAlerta)) / 3600000;
+    if (horasDesdeUltimaAlerta < 4) return;
+  }
+  
+  const horasSinActividad = (Date.now() - ultimaActividad) / 3600000;
+  
+  if (horasSinActividad >= 4) {
+    console.log('⚠️ INACTIVIDAD DIURNA:', horasSinActividad, 'horas');
+    showToast(`⚠️ Sin actividad desde hace ${Math.round(horasSinActividad)} horas`);
+    
+    fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send-circulo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        adulto_id: state.userId, 
+        tipo: 'alerta_inactividad',
+        mensaje: `⚠️ Sin actividad desde hace ${Math.round(horasSinActividad)} horas. ¿Todo bien?`,
+        lat: state.currentLat, lon: state.currentLon 
+      })
+    }).catch(e => console.error('push inactividad:', e));
+    
+    localStorage.setItem(claveUltimaAlerta, Date.now().toString());
+  }
+}
+
+// 👇 JOYA 3: RESUMEN DIARIO A LAS 20HS
+function verificarYEnviarResumen20hs() {
+  const ahora = new Date();
+  const horaActual = ahora.getHours();
+  const fechaHoy = ahora.toISOString().split('T')[0];
+  const claveEnvio = `resumen_20hs_enviado_${fechaHoy}`;
+  
+  if (localStorage.getItem(claveEnvio) === 'true') return;
+  
+  if (horaActual >= 20) {
+    console.log('🌟 Generando resumen diario...');
+    
+    const tomasHechas = state.medications.filter(m => m.taken).length;
+    const totalTomas = state.medications.length;
+    
+    let estadoMeds = 'sin datos';
+    if (totalTomas > 0) {
+      estadoMeds = (tomasHechas === totalTomas) ? 'toda la medicación ✅' : `${tomasHechas}/${totalTomas} tomas ⚠️`;
+    }
+    
+    const mensaje = 
+      `Hola! 👋 Resumen del día:\n\n` +
+      `💊 Medicación: ${estadoMeds}\n` +
+      `💚 Check-in: ${state.checkin ? 'Hecho' : 'Pendiente'}\n` +
+      `📍 Última ubicación: hace ${Math.round((Date.now() - (JSON.parse(localStorage.getItem('cv_ultima_ubic') || '{}').ts || Date.now())) / 60000)} min\n\n` +
+      `¡Que descanses! 💙`;
+    
+    fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send-circulo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        adulto_id: state.userId, 
+        tipo: 'resumen_diario',
+        mensaje: mensaje,
+        lat: null, lon: null 
+      })
+    }).catch(e => console.error('push resumen:', e));
+    
+    localStorage.setItem(claveEnvio, 'true');
+    console.log('✅ Resumen diario enviado');
+  }
+}
+
+// ==========================================
+// CREAR ZONA SEGURA (estilo Ruta: simple, sin mapa)
+// ==========================================
+
+function openCrearZona() {
+  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="width:min(100%,400px);">
+    <h3 style="margin:0 0 16px 0;font-family:Fraunces,serif;">📍 Crear zona segura</h3>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 16px 0;">Parate donde querés la zona y tocá el botón</p>
+    
+    <button class="action-btn soft-blue" id="btnObtenerGPS" style="width:100%;margin-bottom:16px;">📍 Obtener mi ubicación actual</button>
+    
+    <div id="formZona" style="display:none;">
+      <input id="inputNombreZona" class="input" placeholder="Nombre (ej: Casa, Plaza)" style="margin-bottom:10px" />
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
+        <label style="font-size:13px;font-weight:700;">Radio (metros):</label>
+        <input id="inputRadioZona" type="number" min="50" max="1000" value="100" class="input" style="flex:0 0 100px;text-align:center" />
+      </div>
+      <button class="action-btn primary" id="btnGuardarZona" style="width:100%;">💾 Guardar zona</button>
+    </div>
+    
+    <div class="modal-actions" style="margin-top:16px;"><button class="action-btn" data-close-modal>Cancelar</button></div>
+  </div></div>`;
+  
+  // Cerrar modal (solo si tocás el fondo)
+  modalRoot.querySelector('.modal-backdrop').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) modalRoot.innerHTML = '';
+  });
+  modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => {
+    modalRoot.innerHTML = '';
+  });
+  
+  let latActual = null, lonActual = null;
+  
+  // Botón obtener GPS
+  document.getElementById('btnObtenerGPS').addEventListener('click', () => {
+    if (!navigator.geolocation) { showToast('📍 GPS no disponible'); return; }
+    const btn = document.getElementById('btnObtenerGPS');
+    btn.textContent = '📡 Buscando satélites...';
+    btn.disabled = true;
+    
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        latActual = pos.coords.latitude;
+        lonActual = pos.coords.longitude;
+        btn.textContent = '✅ Ubicación obtenida';
+        btn.style.background = '#059669';
+        btn.style.color = 'white';
+        document.getElementById('formZona').style.display = 'block';
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.textContent = '📍 Obtener mi ubicación actual';
+          btn.style.background = '';
+          btn.style.color = '';
+        }, 2000);
+      },
+      (err) => {
+        showToast('⚠️ No se pudo obtener ubicación');
+        btn.disabled = false;
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  });
+  
+  // Botón guardar
+  document.getElementById('btnGuardarZona').addEventListener('click', () => {
+    const nombre = document.getElementById('inputNombreZona').value.trim().toLowerCase();
+    const radio = parseInt(document.getElementById('inputRadioZona').value) || 100;
+    
+    if (!nombre || latActual === null) {
+      showToast('⚠️ Poné un nombre y obtené la ubicación primero');
+      return;
+    }
+    
+    // Guardar en localStorage
+    state.zonasDef[nombre] = { lat: latActual, lon: lonActual, radio };
+    state.zones[nombre] = true;
+    localStorage.setItem('cv_zonas_def', JSON.stringify(state.zonasDef));
+    localStorage.setItem('cv_zones', JSON.stringify(state.zones));
+    
+    // Resetear estado previo para la nueva zona
+    estadoZonasPrevio[nombre] = false;
+    
+    showToast('✅ Zona "' + nombre + '" guardada');
+    modalRoot.innerHTML = '';
+    render();
+  });
 }
 
 function revisarTomasVencidas() {
@@ -843,7 +1045,7 @@ async function cargarMedicacion() {
   try {
     const resPlan = await fetch(SUPABASE_URL + '/rest/v1/plan_medicacion?select=*&user_id=eq.' + state.userId + '&activo=eq.true&order=hora.asc', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
     const plan = await resPlan.json();
-    if (!plan || plan.length === 0) { state.medications = []; render(); showToast('⚠️ Sin medicación cargada'); return; }
+    if (!plan || plan.length === 0) { state.medications = []; render(); return; }
     const resTomas = await fetch(SUPABASE_URL + '/rest/v1/tomas_circulo?select=*&user_id=eq.' + state.userId + '&fecha=eq.' + hoy, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
     const tomas = await resTomas.json();
     const tomasMap = {}; if (tomas) tomas.forEach(t => tomasMap[t.toma_id] = t.tomo);
@@ -1034,7 +1236,12 @@ function render() {
 }
 
 function initMapa() {
-  if (state.mapa) { state.mapa.remove(); state.mapa = null; }
+  let centroInicial = [-34.6037, -58.3816];
+try {
+  const u = JSON.parse(localStorage.getItem('cv_ultima_ubic'));
+  if (u && Date.now() - u.ts < 86400000) centroInicial = [u.lat, u.lon];
+} catch(e){}
+state.mapa = L.map('mapaReal').setView(centroInicial, 16);
   const cont = document.getElementById('mapaReal');
   if (!cont) return;
   state.mapa = L.map('mapaReal').setView([-34.6037, -58.3816], 16);
@@ -1577,102 +1784,7 @@ function iniciarRadarSOS() {
   }, 6000);
 }
 
-// ==========================================
-// CREAR ZONA SEGURA (estilo Ruta)
-// ==========================================
 
-let zonaTemporal = null;
-
-function openCrearZona() {
-  // 👇 Ocultar el mapa de fondo para que no se superponga
-  const mapaFondo = document.getElementById('mapaReal');
-  if (mapaFondo) mapaFondo.style.display = 'none';
-  
-  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="width:min(100%,500px);padding:0;">
-    <div style="padding:18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;">
-      <h3 style="margin:0;font-family:Fraunces,serif;">📍 Crear zona segura</h3>
-      <button class="modal-mapa-close" data-close-modal>✕</button>
-    </div>
-    <div id="mapaCrearZona" style="height:300px;"></div>
-    <div style="padding:18px;">
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px 0;">Usá el botón para marcar tu ubicación actual</p>
-      <input id="zonaNombre" class="input" placeholder="Nombre (ej: Casa, Plaza)" style="margin-bottom:10px" />
-      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
-        <label style="font-size:13px;font-weight:700;">Radio (metros):</label>
-        <input id="zonaRadio" type="number" min="50" max="1000" value="50" class="input" style="flex:0 0 100px;text-align:center" />
-      </div>
-      <button class="action-btn soft-blue" id="btnUsarMiUbicacion" style="width:100%;margin-bottom:10px;">📍 Usar mi ubicación actual</button>
-      <button class="action-btn primary" id="btnGuardarZona" style="width:100%">💾 Guardar zona</button>
-    </div>
-  </div></div>`;
-  
-  modalRoot.querySelector('[data-close-modal]').addEventListener('click', () => {
-    if (state.mapaCrearZona) { state.mapaCrearZona.remove(); state.mapaCrearZona = null; }
-    // 👇 Mostrar el mapa de fondo de nuevo
-    if (mapaFondo) mapaFondo.style.display = 'block';
-    modalRoot.innerHTML = '';
-  });
-  
-  setTimeout(() => {
-    const cont = document.getElementById('mapaCrearZona');
-    if (!cont) return;
-    state.mapaCrearZona = L.map('mapaCrearZona').setView(state.currentLat ? [state.currentLat, state.currentLon] : [-34.6037, -58.3816], 16);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(state.mapaCrearZona);
-    
-    // Botón usar mi ubicación
-    document.getElementById('btnUsarMiUbicacion').addEventListener('click', () => {
-      console.log('🔵 Click en "Usar mi ubicación"');
-      if (!navigator.geolocation) { showToast('📍 GPS no disponible'); return; }
-      showToast('📡 Obteniendo ubicación...');
-      navigator.geolocation.getCurrentPosition(pos => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        console.log('🟢 GPS obtenido:', lat, lon);
-        
-        if (zonaTemporal) {
-          if (zonaTemporal.marker) state.mapaCrearZona.removeLayer(zonaTemporal.marker);
-          if (zonaTemporal.circle) state.mapaCrearZona.removeLayer(zonaTemporal.circle);
-        }
-        
-        const radio = parseInt(document.getElementById('zonaRadio').value) || 50;
-        const latlng = L.latLng(lat, lon);
-        const marker = L.marker(latlng).addTo(state.mapaCrearZona);
-        const circle = L.circle(latlng, { radius: radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.3 }).addTo(state.mapaCrearZona);
-        
-        state.mapaCrearZona.setView(latlng, 16);
-        zonaTemporal = { lat, lon, marker, circle, radio };
-        console.log('🟢 zonaTemporal creada:', zonaTemporal);
-        showToast('📍 Ubicación marcada. Ahora tocá "Guardar zona"');
-      }, (err) => {
-        console.log('🔴 Error GPS:', err);
-        showToast('⚠️ No se pudo obtener ubicación');
-      }, { enableHighAccuracy: true, timeout: 10000 });
-    });
-    
-    // Botón guardar
-    document.getElementById('btnGuardarZona').addEventListener('click', () => {
-      console.log('🔵 Click en "Guardar zona"');
-      console.log('🔵 zonaTemporal:', zonaTemporal);
-      if (!zonaTemporal) { showToast('⚠️ Primero tocá "Usar mi ubicación actual"'); return; }
-      const nombre = document.getElementById('zonaNombre').value.trim().toLowerCase() || 'zona_' + Date.now();
-      const radio = parseInt(document.getElementById('zonaRadio').value) || 50;
-      
-      console.log('🟢 Guardando zona:', nombre, zonaTemporal.lat, zonaTemporal.lon, radio);
-      state.zonasDef[nombre] = { lat: zonaTemporal.lat, lon: zonaTemporal.lon, radio };
-      state.zones[nombre] = true;
-      localStorage.setItem('cv_zonas_def', JSON.stringify(state.zonasDef));
-      localStorage.setItem('cv_zones', JSON.stringify(state.zones));
-      
-      showToast('✅ Zona "' + nombre + '" guardada');
-      if (state.mapaCrearZona) { state.mapaCrearZona.remove(); state.mapaCrearZona = null; }
-      if (mapaFondo) mapaFondo.style.display = 'block';
-      modalRoot.innerHTML = '';
-      render();
-    });
-    
-    setTimeout(() => state.mapaCrearZona.invalidateSize(), 200);
-  }, 100);
-}
 
 function bindEvents() {
   document.querySelectorAll('[data-section]').forEach(b => b.addEventListener('click', () => setSection(b.dataset.section)));
@@ -1772,8 +1884,9 @@ if (state.rol) {
             setTimeout(() => revisarSOSManual(), 1000);
           }
         }
-      } else {
+   } else {
         verificarPermisos().then(() => {
+          render();
           cargarMedicacion();
           cargarCheckinDeHoy();
           heartbeat();
