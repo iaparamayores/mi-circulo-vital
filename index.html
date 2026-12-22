@@ -593,7 +593,7 @@ function setupSOSPresion() {
   const btn = document.getElementById('btnSOSPresionar');
   const progreso = document.getElementById('progresoSOS');
   const barra = document.getElementById('barraSOS');
-  if (!btn) return;
+  if (!btn || !progreso || !barra) return;
   
   let timer = null;
   let progresoTimer = null;
@@ -1284,26 +1284,36 @@ function render() {
 }
 
 function initMapa() {
-  let centroInicial = [-34.6037, -58.3816];
-try {
-  const u = JSON.parse(localStorage.getItem('cv_ultima_ubic'));
-  if (u && Date.now() - u.ts < 86400000) centroInicial = [u.lat, u.lon];
-} catch(e){}
-state.mapa = L.map('mapaReal').setView(centroInicial, 16);
+  if (state.mapa) { state.mapa.remove(); state.mapa = null; }
   const cont = document.getElementById('mapaReal');
   if (!cont) return;
-  state.mapa = L.map('mapaReal').setView([-34.6037, -58.3816], 16);
+  
+  let centroInicial = [-34.6037, -58.3816];
+  try {
+    const u = JSON.parse(localStorage.getItem('cv_ultima_ubic'));
+    if (u && Date.now() - u.ts < 86400000) centroInicial = [u.lat, u.lon];
+  } catch(e){}
+  
+  state.mapa = L.map('mapaReal').setView(centroInicial, 16);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(state.mapa);
+  
   const iconoCasa = L.divIcon({ html: '🏡', className: 'custom-icon', iconSize: [30, 30] });
   const iconoPersona = L.divIcon({ html: '📍', className: 'custom-icon', iconSize: [30, 30] });
-  L.marker([-34.6037, -58.3816], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 Casa');
-  state.zonaSegura = L.circle([-34.6037, -58.3816], { radius: 200, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
+  
+  // Dibujar las zonas guardadas (reales, desde localStorage)
+  for (let zonaId in state.zonasDef) {
+    const z = state.zonasDef[zonaId];
+    L.marker([z.lat, z.lon], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 ' + zonaId);
+    if (state.zones[zonaId]) {
+      L.circle([z.lat, z.lon], { radius: z.radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
+    }
+  }
+  
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition((pos) => {
       state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
       state.mapa.setView([state.currentLat, state.currentLon], 16);
       state.userMarker = L.marker([state.currentLat, state.currentLon], { icon: iconoPersona }).addTo(state.mapa).bindPopup('📍 Estás aquí').openPopup();
-      state.zonaSegura.setLatLng([state.currentLat, state.currentLon]);
     }, () => { showToast('No se pudo obtener tu ubicación'); });
     state.watchId = navigator.geolocation.watchPosition((pos) => {
       state.currentLat = pos.coords.latitude; state.currentLon = pos.coords.longitude;
