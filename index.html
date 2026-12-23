@@ -888,7 +888,11 @@ function verificarYEnviarResumen20hs() {
 function openCrearZona() {
   console.log('🔵 Abriendo modal crear zona...');
   
-  modalRoot.innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal" style="width:min(100%,400px);">
+  // 👇 OCULTAR el mapa de fondo para que no robe clicks
+  const mapaFondo = document.getElementById('mapaReal');
+  if (mapaFondo) mapaFondo.style.visibility = 'hidden';
+  
+  modalRoot.innerHTML = `<div class="modal-backdrop" id="backdropZona"><div class="modal" style="width:min(100%,400px);">
     <h3 style="margin:0 0 16px 0;font-family:Fraunces,serif;">📍 Crear zona segura</h3>
     <p style="font-size:13px;color:var(--muted);margin:0 0 16px 0;">Parate donde querés la zona y tocá el botón</p>
     
@@ -903,116 +907,111 @@ function openCrearZona() {
       <button class="action-btn primary" id="btnGuardarZona" style="width:100%;">💾 Guardar zona</button>
     </div>
     
-    <div class="modal-actions" style="margin-top:16px;"><button class="action-btn" data-close-modal>Cancelar</button></div>
+    <div class="modal-actions" style="margin-top:16px;"><button class="action-btn" id="btnCancelarZona">Cancelar</button></div>
   </div></div>`;
   
-  // Cerrar modal (solo si tocás el fondo)
-  const backdrop = modalRoot.querySelector('.modal-backdrop');
-  const btnCerrar = modalRoot.querySelector('[data-close-modal]');
+  const backdrop = document.getElementById('backdropZona');
+  const btnGPS = document.getElementById('btnObtenerGPS');
+  const btnCancelar = document.getElementById('btnCancelarZona');
   
+  // 👇 Cerrar SOLO si tocás el fondo oscuro (no los botones)
   if (backdrop) {
     backdrop.addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) {
+      if (e.target === backdrop) {
         console.log('🔵 Cerrando modal (click en backdrop)');
+        if (mapaFondo) mapaFondo.style.visibility = 'visible';
         modalRoot.innerHTML = '';
       }
     });
   }
   
-  if (btnCerrar) {
-    btnCerrar.addEventListener('click', () => {
-      console.log('🔵 Cerrando modal (click en botón)');
+  // 👇 Botón Cancelar con stopPropagation
+  if (btnCancelar) {
+    btnCancelar.addEventListener('click', (e) => {
+      e.stopPropagation();
+      console.log('🔵 Cerrando modal (click en Cancelar)');
+      if (mapaFondo) mapaFondo.style.visibility = 'visible';
       modalRoot.innerHTML = '';
     });
   }
   
   let latActual = null, lonActual = null;
   
-  // Botón obtener GPS
-  const btnGPS = document.getElementById('btnObtenerGPS');
-  if (!btnGPS) {
-    console.log('❌ btnObtenerGPS no encontrado');
-    return;
-  }
-  
-  btnGPS.addEventListener('click', () => {
-    console.log('🔵 Click en btnObtenerGPS');
-    if (!navigator.geolocation) { showToast('📍 GPS no disponible'); return; }
-    
-    btnGPS.textContent = '📡 Buscando satélites...';
-    btnGPS.disabled = true;
-    
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        console.log('🟢 GPS obtenido:', pos.coords.latitude, pos.coords.longitude);
-        latActual = pos.coords.latitude;
-        lonActual = pos.coords.longitude;
-        
-        btnGPS.textContent = '✅ Ubicación obtenida';
-        if (btnGPS.style) {
+  // 👇 Botón GPS con stopPropagation
+  if (btnGPS) {
+    btnGPS.addEventListener('click', (e) => {
+      e.stopPropagation(); // 👈 ESTO ES CLAVE
+      console.log('🔵 Click en btnObtenerGPS');
+      if (!navigator.geolocation) { showToast('📍 GPS no disponible'); return; }
+      
+      btnGPS.textContent = '📡 Buscando satélites...';
+      btnGPS.disabled = true;
+      
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          console.log('🟢 GPS obtenido:', pos.coords.latitude, pos.coords.longitude);
+          latActual = pos.coords.latitude;
+          lonActual = pos.coords.longitude;
+          
+          btnGPS.textContent = '✅ Ubicación obtenida';
           btnGPS.style.background = '#059669';
           btnGPS.style.color = 'white';
-        }
-        
-        const formZona = document.getElementById('formZona');
-        if (formZona) formZona.style.display = 'block';
-        
-        setTimeout(() => {
-          btnGPS.disabled = false;
-          btnGPS.textContent = '📍 Obtener mi ubicación actual';
-          if (btnGPS.style) {
+          
+          const formZona = document.getElementById('formZona');
+          if (formZona) formZona.style.display = 'block';
+          
+          setTimeout(() => {
+            btnGPS.disabled = false;
+            btnGPS.textContent = '📍 Obtener mi ubicación actual';
             btnGPS.style.background = '';
             btnGPS.style.color = '';
-          }
-        }, 2000);
-      },
-      (err) => {
-        console.log('🔴 Error GPS:', err);
-        showToast('⚠️ No se pudo obtener ubicación');
-        btnGPS.disabled = false;
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  });
-  
-  // Botón guardar
-  const btnGuardar = document.getElementById('btnGuardarZona');
-  if (!btnGuardar) {
-    console.log('❌ btnGuardarZona no encontrado');
-    return;
+          }, 2000);
+        },
+        (err) => {
+          console.log('🔴 Error GPS:', err);
+          showToast('⚠️ No se pudo obtener ubicación');
+          btnGPS.disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
   }
   
-  btnGuardar.addEventListener('click', () => {
-    console.log('🔵 Click en btnGuardarZona');
-    const inputNombre = document.getElementById('inputNombreZona');
-    const inputRadio = document.getElementById('inputRadioZona');
-    
-    if (!inputNombre || !inputRadio) {
-      console.log('❌ inputNombre o inputRadio no encontrados');
-      return;
-    }
-    
-    const nombre = inputNombre.value.trim().toLowerCase();
-    const radio = parseInt(inputRadio.value) || 100;
-    
-    if (!nombre || latActual === null) {
-      showToast('⚠️ Poné un nombre y obtené la ubicación primero');
-      return;
-    }
-    
-    // Guardar en localStorage
-    state.zonasDef[nombre] = { lat: latActual, lon: lonActual, radio };
-    state.zones[nombre] = true;
-    localStorage.setItem('cv_zonas_def', JSON.stringify(state.zonasDef));
-    localStorage.setItem('cv_zones', JSON.stringify(state.zones));
-    
-    // Resetear estado previo para la nueva zona
-    estadoZonasPrevio[nombre] = false;
-    
-    showToast('✅ Zona "' + nombre + '" guardada');
-    modalRoot.innerHTML = '';
-    render();
-  });
+  // 👇 Botón Guardar con stopPropagation
+  const btnGuardar = document.getElementById('btnGuardarZona');
+  if (btnGuardar) {
+    btnGuardar.addEventListener('click', (e) => {
+      e.stopPropagation();
+      console.log('🔵 Click en btnGuardarZona');
+      const inputNombre = document.getElementById('inputNombreZona');
+      const inputRadio = document.getElementById('inputRadioZona');
+      
+      if (!inputNombre || !inputRadio) {
+        console.log('❌ inputNombre o inputRadio no encontrados');
+        return;
+      }
+      
+      const nombre = inputNombre.value.trim().toLowerCase();
+      const radio = parseInt(inputRadio.value) || 100;
+      
+      if (!nombre || latActual === null) {
+        showToast('⚠️ Poné un nombre y obtené la ubicación primero');
+        return;
+      }
+      
+      state.zonasDef[nombre] = { lat: latActual, lon: lonActual, radio };
+      state.zones[nombre] = true;
+      localStorage.setItem('cv_zonas_def', JSON.stringify(state.zonasDef));
+      localStorage.setItem('cv_zones', JSON.stringify(state.zones));
+      
+      estadoZonasPrevio[nombre] = false;
+      
+      showToast('✅ Zona "' + nombre + '" guardada');
+      if (mapaFondo) mapaFondo.style.visibility = 'visible';
+      modalRoot.innerHTML = '';
+      render();
+    });
+  }
   
   console.log('🟢 Modal crear zona abierto correctamente');
 }
