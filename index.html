@@ -102,7 +102,7 @@
       border-color: var(--lime);
     }
 
-    .topbar { background: var(--teal-deep); color: white; padding: 14px 22px 16px; position: sticky; top: 0; z-index: 10; box-shadow: 0 5px 20px rgba(5, 50, 42, .16); }
+    .topbar { background: var(--teal-deep); color: white; padding: 14px 22px 16px; position: sticky; top: 0; z-index: 1500; box-shadow: 0 5px 20px rgba(5, 50, 42, .16); }
     .topbar-inner { max-width: 1120px; width: 100%; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
     .brand { display: flex; align-items: center; gap: 12px; min-width: 220px; }
     .brand-mark { width: 42px; height: 42px; border-radius: 15px 15px 15px 4px; background: var(--lime); color: var(--teal-deep); display: grid; place-items: center; font-size: 22px; font-weight: 700; transform: rotate(-8deg); }
@@ -261,6 +261,8 @@
     .modal-mapa-body { flex: 1; position: relative; }
     #mapaCuidadorModal { width: 100%; height: 100%; }
     .modal-mapa-footer { display: flex; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--line); justify-content: center; flex-wrap: wrap; }
+    
+    #mapaReal { z-index: 1; position: relative; }
 
     @media (max-width: 820px) {
       .hero { align-items: start; flex-direction: column; }
@@ -1006,11 +1008,22 @@ function openCrearZona() {
       
       estadoZonasPrevio[nombre] = false;
       
-      showToast('✅ Zona "' + nombre + '" guardada');
-      if (mapaFondo) mapaFondo.style.visibility = 'visible';
-      modalRoot.innerHTML = '';
-      render();
-    });
+      showToast('✅ Zona "' + nombre + '" guardada (radio: ' + radio + 'm)');
+    if (mapaFondo) mapaFondo.style.visibility = 'visible';
+    modalRoot.innerHTML = '';
+    render();
+    
+    // 👇 Dibujar la nueva zona en el mapa
+    setTimeout(() => {
+      if (state.mapa && state.zonasDef[nombre]) {
+        const z = state.zonasDef[nombre];
+        const iconoCasa = L.divIcon({ html: '🏡', className: 'custom-icon', iconSize: [30, 30] });
+        L.marker([z.lat, z.lon], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 ' + nombre).openPopup();
+        L.circle([z.lat, z.lon], { radius: z.radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
+        state.mapa.setView([z.lat, z.lon], 16);
+      }
+    }, 300);
+  });
   }
   
   console.log('🟢 Modal crear zona abierto correctamente');
