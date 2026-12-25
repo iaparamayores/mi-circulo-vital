@@ -714,12 +714,22 @@ async function subirUbicacionCirculo() {
 // MOTOR DE GEOFENCING + HEARTBEAT + 3 JOYAS
 // ==========================================
 
-let estadoZonasPrevio = {};
-let heartbeatInterval = null;
-let ultimaActividad = Date.now(); // 👈 Para detectar inactividad
+// ==========================================
+// GEOFENCING CON HISTÉRESIS + CONFIRMACIÓN
+// ==========================================
 
-// Inicializar estado previo de zonas
-for (let z in state.zonasDef) estadoZonasPrevio[z] = false;
+let estadoZonasPrevio = {};       // true = dentro, false = fuera
+let estadoZonasContador = {};     // lecturas seguidas "fuera"
+let heartbeatInterval = null;
+let ultimaActividad = Date.now();
+
+// Inicializar
+for (let z in state.zonasDef) {
+  estadoZonasPrevio[z] = false;
+  estadoZonasContador[z] = 0;
+}
+
+const LECTURAS_PARA_CONFIRMAR = 2;  // 👈 cuántas lecturas fuera para confirmar salida
 
 function heartbeat() {
   if (!state.userId || !state.permisos.ubicacion || !navigator.geolocation) return;
@@ -728,15 +738,11 @@ function heartbeat() {
     const lat = pos.coords.latitude;
     const lon = pos.coords.longitude;
     
-    // Actualizar última actividad (para inactividad diurna)
     ultimaActividad = Date.now();
-    
-    // 1. Guardar última ubicación (fallback para SOS)
     localStorage.setItem('cv_ultima_ubic', JSON.stringify({ lat, lon, ts: Date.now() }));
     state.currentLat = lat;
     state.currentLon = lon;
     
-    // 2. Subir a Supabase
     try {
       await fetch(SUPABASE_URL + '/rest/v1/ubicaciones_ruta', {
         method: 'POST',
@@ -745,13 +751,8 @@ function heartbeat() {
       });
     } catch (e) { console.log('heartbeat upload:', e.message); }
     
-    // 3. Revisar geocercas (con alerta nocturna)
     revisarGeocercas(lat, lon);
-    
-    // 4. Detectar inactividad diurna
     detectarInactividadDiurna();
-    
-    // 5. Resumen diario a las 20hs
     verificarYEnviarResumen20hs();
   }, 
   () => { console.log('heartbeat: sin GPS'); }, 
@@ -764,13 +765,92 @@ function revisarGeocercas(lat, lon) {
     if (!state.zones[zonaId]) continue;
     
     const zona = state.zonasDef[zonaId];
-    const distancia = calcularDistancia(lat, lon, zona.lat, zona.lon);
-    const estaDentro = distancia <= zona.radio;
+    const radioEntrada = zona.radio || 100;
+    const radioSalida = zona.radioSalida || Math.round(radioEntrada * 1.5); // 👈 default 1.5x
     
-    if (estadoZonasPrevio[zonaId] !== undefined && estaDentro !== estadoZonasPrevio[zonaId]) {
-      const evento = estaDentro ? 'entrada' : 'salida';
-      const horaActual = new Date().getHours();
+    const estaDentroRadioEntrada = calcularDistancia(lat, lon, zona.lat, zona.lon) <= radioEntrada;
+    const estaDentroRadioSalida = calcularDistancia(lat, lon, zona.lat, zona.lon) <= radioSalida;
+    
+    const estabaDentro = estadoZonasPrevio[zonaId];
+    
+    // 👇 LÓGICA CON HISTÉRESIS
+    let nuevoEstado;
+    if (estabaDentro) {
+      // Si estaba dentro, solo sale si supera el radio GRANDE (salida)
+      nuevoEstado = estaDentroRadioSalida;
+    } else {
+      // Si estaba fuera, solo entra si alcanza el radio CHICO (entrada)
+      nuevoEstado = estaDentroRadioEntrada;
+    }
+    
+    // 👇 LÓGICA DE CONFIRMACIÓN POR 2 LECTURAS
+    if (!nuevoEstado && estabaDentro) {
+      // Salió del radio grande → sumar contador
+      estadoZonasContador[zonaId] = (estadoZonasContador[zonaId] || 0) + 1;
+      console.log(`⏳ ${zonaId}: lectura fuera #${estadoZonasContador[zonaId]}/${LECTURAS_PARA_CONFIRMAR}`);
       
+      if (estadoZonasContador[zonaId] >= LECTURAS_PARA_CONFIRMAR) {
+        // 👇 CONFIRMADA LA SALIDA
+        console.log(`✅ ${zonaId}: SALIDA CONFIRMADA tras ${LECTURAS_PARA_CONFIRMAR} lecturas`);
+        registrarEventoGeocerca(zonaId, 'salida', lat, lon, true, estadoZonasContador[zonaId]);
+        estadoZonasPrevio[zonaId] = false;
+        estadoZonasContador[zonaId] = 0;
+        
+        const horaActual = new Date().getHours();
+        if (horaActual >= 22 || horaActual < 6) {
+          showToast(`🚨 SALIDA NOCTURNA de ${zonaId} a las ${horaActual}hs`);
+          enviarPushGeocerca('alerta_nocturna', `🚨 Salió de ${zonaId} a las ${horaActual}hs`, lat, lon);
+        } else {
+          showToast(`⚠️ Saliste de ${zonaId}`);
+          enviarPushGeocerca('salida', `Salió de ${zonaId}`, lat, lon);
+        }
+      } else {
+        // Aún no confirmado → log tentativo (no spamea)
+        registrarEventoGeocerca(zonaId, 'salida_tentativa', lat, lon, false, estadoZonasContador[zonaId]);
+      }
+    } else if (nuevoEstado && !estabaDentro) {
+      // 👇 ENTRADA CONFIRMADA AL PRIMER CONTACTO (no necesita debounce)
+      console.log(`✅ ${zonaId}: ENTRADA CONFIRMADA`);
+      estadoZonasContador[zonaId] = 0;
+      estadoZonasPrevio[zonaId] = true;
+      registrarEventoGeocerca(zonaId, 'entrada', lat, lon, true, 0);
+      showToast(`✅ Entraste en ${zonaId}`);
+      enviarPushGeocerca('entrada', `Entró en ${zonaId}`, lat, lon);
+    } else {
+      // Sin cambio → resetear contador si volvió al radio grande
+      if (nuevoEstado) estadoZonasContador[zonaId] = 0;
+    }
+  }
+}
+
+function registrarEventoGeocerca(zona, evento, lat, lon, confirmado, lecturas) {
+  fetch(SUPABASE_URL + '/rest/v1/geocercas_log', {
+    method: 'POST',
+    headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+    body: JSON.stringify({ 
+      user_id: state.userId, 
+      zona, 
+      evento, 
+      lat, 
+      lon,
+      confirmado,
+      lecturas_fuera: lecturas
+    })
+  }).catch(e => console.log('geofence log:', e.message));
+}
+
+function enviarPushGeocerca(tipo, mensaje, lat, lon) {
+  fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send-circulo', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ 
+      adulto_id: state.userId, 
+      tipo,
+      mensaje,
+      lat, lon 
+    })
+  }).catch(e => console.error('push geocerca:', e));
+}
       // 👇 JOYA 1: ALERTA NOCTURNA (22:00 - 06:00)
       if (evento === 'salida' && (horaActual >= 22 || horaActual < 6)) {
         console.log('🚨 SALIDA NOCTURNA:', zonaId, 'a las', horaActual + 'hs');
@@ -900,11 +980,15 @@ function openCrearZona() {
     
     <button class="action-btn soft-blue" id="btnObtenerGPS" style="width:100%;margin-bottom:16px;">📍 Obtener mi ubicación actual</button>
     
-    <div id="formZona" style="display:none;">
+  <div id="formZona" style="display:none;">
       <input id="inputNombreZona" class="input" placeholder="Nombre (ej: Casa, Plaza)" style="margin-bottom:10px" />
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;">
+        <label style="font-size:13px;font-weight:700;">🟢 Entrada (m):</label>
+        <input id="inputRadioEntrada" type="number" min="50" max="1000" value="100" class="input" style="flex:0 0 100px;text-align:center" />
+      </div>
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
-        <label style="font-size:13px;font-weight:700;">Radio (metros):</label>
-        <input id="inputRadioZona" type="number" min="50" max="1000" value="100" class="input" style="flex:0 0 100px;text-align:center" />
+        <label style="font-size:13px;font-weight:700;">🔴 Salida (m):</label>
+        <input id="inputRadioSalida" type="number" min="50" max="2000" value="150" class="input" style="flex:0 0 100px;text-align:center" />
       </div>
       <button class="action-btn primary" id="btnGuardarZona" style="width:100%;">💾 Guardar zona</button>
     </div>
@@ -993,8 +1077,24 @@ function openCrearZona() {
         return;
       }
       
-      const nombre = inputNombre.value.trim().toLowerCase();
-      const radio = parseInt(inputRadio.value) || 100;
+   const nombre = inputNombre.value.trim().toLowerCase();
+      const radioEntrada = parseInt(document.getElementById('inputRadioEntrada').value) || 100;
+      const radioSalida = parseInt(document.getElementById('inputRadioSalida').value) || Math.round(radioEntrada * 1.5);
+      
+      if (!nombre || latActual === null) {
+        showToast('⚠️ Poné un nombre y obtené la ubicación primero');
+        return;
+      }
+      
+      state.zonasDef[nombre] = { lat: latActual, lon: lonActual, radio: radioEntrada, radioSalida };
+      state.zones[nombre] = true;
+      localStorage.setItem('cv_zonas_def', JSON.stringify(state.zonasDef));
+      localStorage.setItem('cv_zones', JSON.stringify(state.zones));
+      
+      estadoZonasPrevio[nombre] = false;
+      estadoZonasContador[nombre] = 0;
+      
+      showToast(`✅ Zona "${nombre}" guardada (entrada: ${radioEntrada}m · salida: ${radioSalida}m)`);
       
       if (!nombre || latActual === null) {
         showToast('⚠️ Poné un nombre y obtené la ubicación primero');
