@@ -851,37 +851,8 @@ function enviarPushGeocerca(tipo, mensaje, lat, lon) {
     })
   }).catch(e => console.error('push geocerca:', e));
 }
-      // 👇 JOYA 1: ALERTA NOCTURNA (22:00 - 06:00)
-      if (evento === 'salida' && (horaActual >= 22 || horaActual < 6)) {
-        console.log('🚨 SALIDA NOCTURNA:', zonaId, 'a las', horaActual + 'hs');
-        showToast(`🚨 SALIDA NOCTURNA de ${zonaId} a las ${horaActual}hs`);
-        
-        // Push urgente al cuidador
-        fetch('https://vqezdcdalprvjdtdrqzx.supabase.co/functions/v1/push-send-circulo', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            adulto_id: state.userId, 
-            tipo: 'alerta_nocturna',
-            mensaje: `🚨 Tu familiar salió de ${zonaId} a las ${horaActual}hs. Revisá la app.`,
-            lat, lon 
-          })
-        }).catch(e => console.error('push nocturno:', e));
-      } else {
-        // Salida/entrada normal (diurna)
-        showToast(`${estaDentro ? '✅' : '⚠️'} ${evento === 'entrada' ? 'Entraste' : 'Saliste'} de ${zonaId}`);
-      }
-      
-      // Guardar en geocercas_log
-      fetch(SUPABASE_URL + '/rest/v1/geocercas_log', {
-        method: 'POST',
-        headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ user_id: state.userId, zona: zonaId, evento, lat, lon })
-      }).catch(e => console.log('geofence log:', e.message));
-    }
-    estadoZonasPrevio[zonaId] = estaDentro;
-  }
-}
+
+ 
 
 // 👇 JOYA 2: DETECTAR INACTIVIDAD DIURNA (08:00 - 20:00, cada 4 horas)
 function detectarInactividadDiurna() {
@@ -980,7 +951,7 @@ function openCrearZona() {
     
     <button class="action-btn soft-blue" id="btnObtenerGPS" style="width:100%;margin-bottom:16px;">📍 Obtener mi ubicación actual</button>
     
-  <div id="formZona" style="display:none;">
+<div id="formZona" style="display:none;">
       <input id="inputNombreZona" class="input" placeholder="Nombre (ej: Casa, Plaza)" style="margin-bottom:10px" />
       <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;">
         <label style="font-size:13px;font-weight:700;">🟢 Entrada (m):</label>
@@ -1095,35 +1066,21 @@ function openCrearZona() {
       estadoZonasContador[nombre] = 0;
       
       showToast(`✅ Zona "${nombre}" guardada (entrada: ${radioEntrada}m · salida: ${radioSalida}m)`);
+      if (mapaFondo) mapaFondo.style.visibility = 'visible';
+      modalRoot.innerHTML = '';
       
-      if (!nombre || latActual === null) {
-        showToast('⚠️ Poné un nombre y obtené la ubicación primero');
-        return;
-      }
-      
-      state.zonasDef[nombre] = { lat: latActual, lon: lonActual, radio };
-      state.zones[nombre] = true;
-      localStorage.setItem('cv_zonas_def', JSON.stringify(state.zonasDef));
-      localStorage.setItem('cv_zones', JSON.stringify(state.zones));
-      
-      estadoZonasPrevio[nombre] = false;
-      
-      showToast('✅ Zona "' + nombre + '" guardada (radio: ' + radio + 'm)');
-    if (mapaFondo) mapaFondo.style.visibility = 'visible';
-    modalRoot.innerHTML = '';
-    render();
-    
-    // 👇 Dibujar la nueva zona en el mapa
-    setTimeout(() => {
-      if (state.mapa && state.zonasDef[nombre]) {
-        const z = state.zonasDef[nombre];
-        const iconoCasa = L.divIcon({ html: '🏡', className: 'custom-icon', iconSize: [30, 30] });
-        L.marker([z.lat, z.lon], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 ' + nombre).openPopup();
-        L.circle([z.lat, z.lon], { radius: z.radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
-        state.mapa.setView([z.lat, z.lon], 16);
-      }
-    }, 300);
-  });
+      // 👇 Dibujar la nueva zona en el mapa
+      setTimeout(() => {
+        if (state.mapa && state.zonasDef[nombre]) {
+          const z = state.zonasDef[nombre];
+          const iconoCasa = L.divIcon({ html: '🏡', className: 'custom-icon', iconSize: [30, 30] });
+          L.marker([z.lat, z.lon], { icon: iconoCasa }).addTo(state.mapa).bindPopup('🏡 ' + nombre).openPopup();
+          L.circle([z.lat, z.lon], { radius: z.radio, color: '#0b6b5b', fillColor: '#b8dd66', fillOpacity: 0.2, weight: 2, dashArray: '5, 5' }).addTo(state.mapa);
+          state.mapa.setView([z.lat, z.lon], 16);
+        }
+      }, 300);
+      render();
+    });
   }
   
   console.log('🟢 Modal crear zona abierto correctamente');
